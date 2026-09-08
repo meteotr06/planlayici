@@ -1,3 +1,20 @@
+/* TAZE AL -- `cache.add`/`addAll` KULLANMA.
+   Istek TARAYICININ HTTP onbelleginden karsilanabilir; yeni damgayla
+   kurulan isci ESKI index.html'i gomer, o index eski `?v=` adreslerini
+   ister ve kullanici surum artsa da ESKI kodu calistirir. Damga
+   denetleyicileri bunu goremez: kaynagin tutarliligina bakarlar,
+   iscinin ne gomdugune degil.
+   Arsa oturumu buldu (08.09.2026). `{cache:"reload"}` HTTP onbellegini
+   atlar; `c.ok` denetimi 404 govdesinin gomulmesini engeller -- `add`
+   bunu kendisi yapar, `put` yapmaz.
+   ATAR (throw): boylece eski `add` davranisi korunur -- cagri
+   yerlerindeki `.catch(...)` ve `try/catch` oldugu gibi calisir. */
+const tazeAl = async (k, u) => {
+    const c = await fetch(u, { cache: "reload" });
+    if (!c || !c.ok) throw new Error("alinamadi: " + u);
+    await k.put(u, c);
+};
+
 // ================= SERVICE WORKER =================
 // Uygulamayı çevrimdışı da çalıştırır: dosyaları önbelleğe alır.
 // Yeni sürüm çıkarınca SURUM'u artır ki herkese taze dosyalar gitsin.
@@ -78,7 +95,7 @@ self.addEventListener("install", (olay) => {
            hicbir belirti vermez. Kardes uygulamada olculup duzeltilmis,
            buraya tasinmamisti (K-69). */
         caches.open(SURUM).then((onbellek) =>
-            Promise.all(DOSYALAR.map((u) => onbellek.add(u).catch(() => null))))
+            Promise.all(DOSYALAR.map((u) => tazeAl(onbellek, u).catch(() => null))))
     );
     self.skipWaiting();
 });
