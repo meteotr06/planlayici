@@ -2,7 +2,20 @@
 // Burada sadece MANTIK var: veri saklama, hafta/saat hesabı, blok ekleme/silme.
 // Ekranla (HTML ile) ilgili hiçbir şey burada yok — o iş arayuz.js'de.
 
-const KAYIT_ADI = "haftalikPlanVerisi";
+// KAYIT ANAHTARI v31 İLE DEĞİŞTİ (24.11.2026), sebebi "ESKİ SÜRÜMLÜ SEKME"
+// başlığında. v30 ve öncesi ESKI_KAYIT_ADI anahtarına yazar; yeni sürüm oraya
+// hiç yazmaz, o yüzden açık kalmış eski bir sekme yeni planı EZEMEZ.
+const KAYIT_ADI = "haftalikPlanVerisi.v31";
+const ESKI_KAYIT_ADI = "haftalikPlanVerisi";
+const GECIS_ADI = "haftalikPlanGecis";   // {zaman, eski: iz, alinan: [id], silindi}
+const DAMGA_ADI = "haftalikPlanDamga";   // en son yazan sürümün numarası
+
+// Bu sekmenin sürümü: index.html içindeki "cekirdek.js?v=NN". Elle ikinci bir
+// sayı yazılmıyor, ayrışamaz. Damgasız açılışta (sınama) 0: denetim kapalı.
+const DAMGA = (() => {
+    const m = /[?&]v=(\d+)/.exec((document.currentScript && document.currentScript.src) || "");
+    return m ? Number(m[1]) : 0;
+})();
 
 // Ana veri yapısı:
 // tekrarlayan: her hafta kendiliğinden gelen bloklar [{id, gun, bas, bit, metin, kategori}]
@@ -93,18 +106,134 @@ function depoSil(anahtar) {
 //   kaydet()  son kapı: tazele unutulmuşsa EZMEZ, uyarır
 // Ekranı tazelemek arayuz.js işidir (storage olayı orada dinlenir).
 //
-// SINIR: bu kapıyı tanımayan eski sürümlü açık bir sekme hâlâ ezebilir.
-// İki tarayıcı ya da iki cihaz ayrı depodur, burası onları görmez.
+// SINIR: iki tarayıcı ya da iki cihaz ayrı depodur, burası onları görmez.
+//
+// ESKİ SÜRÜMLÜ SEKME (24.11.2026).
+// Ölçüldü (127.0.0.1:8614, gerçek v30 sekmesi + yeni sekme): yeni sekmede
+// eklenen görev, açık kalmış v30 sekmesinde tek ekleme yapılınca silindi.
+// v30 kodunda diske bakan tek satır yok; yayındaki koda sonradan denetim
+// eklenemez. Bu yüzden v31 AYRI ANAHTARA yazar:
+//   - ilk açılışta eski anahtardaki plan olduğu gibi yeni anahtara alınır
+//     (eski anahtar silinmez, geçiş anındaki kopya olarak durur)
+//   - v30 sekmesi eski anahtara yazmaya devam eder, yeni plana dokunamaz
+//   - oraya SONRADAN eklenen işler (kimliği geçişten yeni olanlar) buraya
+//     alınır, kullanıcıya söylenir. Orada atılan tik, silme ve sayaçlar
+//     alınmaz: o sekmenin bayat kopyasıyla yenisini geri almak olurdu.
+//   - v30 sekmesinde "tüm veriyi sil" denirse burası da boşalır
+// DAMGA ise v31 ve SONRASI için: diskte daha yeni sürüm yazmışsa bu sekme
+// yazmaz, "sayfayı yenile" der. Yenileyince kilit kalkar (damgaAcilis):
+// geri alınmış bir yayın kullanıcıyı kalıcı kilitlemesin.
 let sonBilinen = null;        // diskte en son gördüğümüz metin (null: kayıt yok)
+let sonEski = null;           // eski anahtarda en son gördüğümüz metin
+let gecis = null;             // eski anahtarla ilişkimiz (GECIS_ADI)
+let damgaAcilis = 0;          // sayfa açıldığında diskteki damga
+let surumEski = false;        // daha yeni sürüm yazdı: bu sekme artık yazmaz
 let yazilamayanVar = false;   // son yazma başarısız: bellekte diskte olmayan iş var
-let tazelendi = null;         // arayuz.js dolduruyor: ekranı yeniden çizsin
-let cakismaUyarisi = null;    // arayuz.js dolduruyor: kullanıcıya söylesin
+// arayuz.js dolduruyor:
+let tazelendi = null;         // ekranı yeniden çizsin
+let cakismaUyarisi = null;    // "son işlemini tekrarla"
+let surumUyarisi = null;      // "sayfayı yenile"
+let eskiSekmeUyarisi = null;  // "eski sürümlü sekme açık"
 
 // depoOku "kayıt yok" ile "okunamadı" hâlini ayırmıyor (ikisi de null).
 // Burada ayırmak ŞART: okunamadı diye planı boşaltmak veri kaybı olurdu.
 function hamOku() {
-    try { return { okundu: true, ham: localStorage.getItem(KAYIT_ADI) }; }
-    catch (e) { depoBozuldu(); return { okundu: false, ham: null }; }
+    try {
+        return { okundu: true,
+                 ham: localStorage.getItem(KAYIT_ADI),
+                 eski: localStorage.getItem(ESKI_KAYIT_ADI),
+                 gecis: localStorage.getItem(GECIS_ADI),
+                 damga: Number(localStorage.getItem(DAMGA_ADI)) || 0 };
+    } catch (e) {
+        depoBozuldu();
+        return { okundu: false, ham: null, eski: null, gecis: null, damga: 0 };
+    }
+}
+
+// Metnin kısa izi: eski anahtar değişti mi diye bakmak için yeter.
+function metinIzi(m) {
+    if (m === null) return null;
+    let h = 5381;
+    for (let i = 0; i < m.length; i++) h = ((h * 33) ^ m.charCodeAt(i)) | 0;
+    return m.length + ":" + h;
+}
+
+function yeniGecis(eskiMetin, silindi) {
+    return { zaman: Date.now(), eski: metinIzi(eskiMetin), alinan: [], silindi: !!silindi };
+}
+
+function gecisCoz(metin) {
+    try {
+        const g = JSON.parse(metin);
+        return g && typeof g.zaman === "number" && Array.isArray(g.alinan) ? g : null;
+    } catch (e) { return null; }
+}
+
+// Eski sürümlü sekmenin geçişten SONRA eklediklerini plana katar.
+// Ölçüt kimliğin içindeki oluşturma zamanı: geçişten eski bir iş burada
+// yoksa kullanıcı onu burada silmiştir, geri GETİRİLMEZ.
+function eskiyiKat(e) {
+    const yeniMi = (x, liste) => {
+        if (!x || !x.id || gecis.alinan.includes(x.id)) return false;
+        const z = idZamani(x.id);
+        if (z === null || z <= gecis.zaman) return false;
+        gecis.alinan.push(x.id);          // bir kez alınır; burada silinirse dirilmez
+        return !liste.some(y => y.id === x.id);
+    };
+    let adet = 0;
+    for (const alan of ["tekrarlayan", "hedefler", "denemeler", "konular", "aliskanliklar", "kaynaklar"]) {
+        veri[alan] = veri[alan] || [];
+        for (const x of (Array.isArray(e[alan]) ? e[alan] : [])) {
+            if (yeniMi(x, veri[alan])) { veri[alan].push(x); adet++; }
+        }
+    }
+    for (const h in (e.haftalar || {})) {
+        for (const x of ((e.haftalar[h] || {}).bloklar || [])) {
+            if (yeniMi(x, haftaKaydi(h).bloklar)) { haftaKaydi(h).bloklar.push(x); adet++; }
+        }
+    }
+    veri.hedefler.sort((a, b) => a.tarih.localeCompare(b.tarih));
+    veri.denemeler.sort((a, b) => a.tarih.localeCompare(b.tarih));
+    return adet;
+}
+
+// Diskteki hâli belleğe alır (diske YAZMAZ). Diske yazılması gereken bir
+// göçürme ya da katma olduysa true döner.
+function diskiOku(d) {
+    const g = gecisCoz(d.gecis);
+    let ham = d.ham, yazilacak = false;
+    gecis = g || yeniGecis(d.eski, false);
+    if (!g) {
+        if (ham === null && d.eski !== null) { ham = d.eski; yazilacak = true; }   // ilk açılış
+    } else if (d.eski === null && g.eski !== null) {
+        ham = null;                       // eski sekmede "tüm veriyi sil" dendi
+        gecis = yeniGecis(null, true);
+        yazilacak = true;
+    }
+    veri = ham === null ? bosVeri() : JSON.parse(ham);
+    alanlariTamamla();
+    if (eskiVeriyiTasi()) yazilacak = true;
+    if (baslangiclariTamamla()) yazilacak = true;
+    if (g && d.eski !== null && metinIzi(d.eski) !== g.eski) {
+        let adet = 0;
+        try {
+            adet = eskiyiKat(JSON.parse(d.eski));
+            alanlariTamamla();
+            baslangiclariTamamla();
+        } catch (e) { /* eski anahtar okunamıyor: yeni plan etkilenmez */ }
+        gecis.eski = metinIzi(d.eski);
+        yazilacak = true;
+        if (typeof eskiSekmeUyarisi === "function") eskiSekmeUyarisi(adet);
+    }
+    return yazilacak;
+}
+
+// Diskte bu sekmeden YENİ bir sürümün yazısı var mı?
+function surumDenetle(d) {
+    if (surumEski || !d.okundu || !DAMGA || d.damga <= Math.max(DAMGA, damgaAcilis)) return surumEski;
+    surumEski = true;
+    if (typeof surumUyarisi === "function") surumUyarisi();
+    return true;
 }
 
 // Diskteki kayıt başka sekmede değiştiyse planı yeniden okur.
@@ -112,27 +241,32 @@ function hamOku() {
 // araya giren üçüncü yazı kaybolur. Göçürme sonraki kaydet ile gider.
 function tazele() {
     const d = hamOku();
-    if (!d.okundu || d.ham === sonBilinen) return false;
+    surumDenetle(d);
+    if (!d.okundu || (d.ham === sonBilinen && d.eski === sonEski)) return false;
     if (yazilamayanVar) return false;   // bellekteki tek kopyayı atma; diski kaydet() korur
-    const onceki = veri;
+    const onceki = veri, oncekiGecis = gecis;
     try {
         // Kayıt silinmişse (öteki sekmede "tüm veriyi sil") burası da boşalır:
         // silinen plan geri GELMEZ.
-        veri = d.ham === null ? bosVeri() : JSON.parse(d.ham);
-        alanlariTamamla();
-        eskiVeriyiTasi();
-        baslangiclariTamamla();
+        diskiOku(d);
     } catch (e) {
         veri = onceki;                  // bozuk kayıt: ne belleği ne diski ez
+        gecis = oncekiGecis;
         return false;
     }
     sonBilinen = d.ham;
+    sonEski = d.eski;
     if (typeof tazelendi === "function") tazelendi();
     return true;
 }
 
 function kaydet() {
     const d = hamOku();
+    if (surumDenetle(d)) {
+        sonBilinen = undefined;         // kaydedilemeyen değişikliği ekranda da tutma
+        tazele();
+        return false;
+    }
     if (d.okundu && d.ham !== sonBilinen) {
         // Son kapı: diskte bizim görmediğimiz bir kayıt var, üstüne yazılmaz.
         tazele();
@@ -140,21 +274,27 @@ function kaydet() {
         return false;
     }
     const metin = JSON.stringify(veri);
+    // Damga ÖNCE: eski sekme yeni yazıyı gördüğü anda damgayı da görsün.
+    if (DAMGA > d.damga) depoYaz(DAMGA_ADI, String(DAMGA));
     if (!depoYaz(KAYIT_ADI, metin)) { yazilamayanVar = true; return false; }
     sonBilinen = metin;
     yazilamayanVar = false;
+    gecis = gecis || yeniGecis(d.eski, false);
+    if (gecis.silindi && d.eski !== null && d.eski === sonEski) {
+        depoSil(ESKI_KAYIT_ADI);        // silinmiş plan eski anahtarda da kalmasın
+        sonEski = gecis.eski = null;
+    }
+    const gecisMetni = JSON.stringify(gecis);
+    if (gecisMetni !== d.gecis) depoYaz(GECIS_ADI, gecisMetni);
     return true;
 }
 
 function yukle() {
     const d = hamOku();
+    damgaAcilis = d.damga;
     sonBilinen = d.ham;
-    if (!d.ham) return;
-    veri = JSON.parse(d.ham);
-    alanlariTamamla();
-    const tasindi = eskiVeriyiTasi();
-    const gocenVar = baslangiclariTamamla();
-    if (tasindi || gocenVar) kaydet();
+    sonEski = d.eski;
+    if (d.okundu && diskiOku(d)) kaydet();
 }
 
 function alanlariTamamla() {
@@ -264,15 +404,19 @@ function benzersizId() {
 // tarihi buradan geri kazaniyoruz; tahmin degil, kaydin kendisi.
 // Cozulemezse null doner: "her zaman gecerli" (eski davranis korunur,
 // kullanicinin daha once gordugu sayilari sessizce degistirmeyiz).
-function idHaftasi(id) {
+function idZamani(id) {
     const s = String(id || "");
     if (s.length < 6) return null;
     const ms = parseInt(s.slice(0, -5), 36);
     if (!Number.isFinite(ms)) return null;
-    const t = new Date(ms);
-    const yil = t.getFullYear();
+    const yil = new Date(ms).getFullYear();
     if (yil < 2020 || yil > 2100) return null;   // id bu bicimde uretilmemis
-    return haftaAnahtari(t);
+    return ms;
+}
+
+function idHaftasi(id) {
+    const ms = idZamani(id);
+    return ms === null ? null : haftaAnahtari(new Date(ms));
 }
 
 function blokEkle(anahtar, bilgi, herHafta) {
@@ -1117,7 +1261,7 @@ function iceAktar(metin) {
         // Kullanici "su anki tum veri degissin" diye onayladi: diskte ne
         // varsa bilerek uzerine yazilir, oteki sekmeler bunu okur.
         const d = hamOku();
-        if (d.okundu) sonBilinen = d.ham;
+        if (d.okundu) { sonBilinen = d.ham; sonEski = d.eski; gecis = yeniGecis(d.eski, gecis && gecis.silindi); }
         kaydet();
         return true;
     } catch (e) {
@@ -1605,8 +1749,13 @@ function ayarGuncelle(ad, deger) {
 // (odak sayacı gibi) silinen planı geri yazmasın.
 function tumVeriyiSil() {
     depoSil(KAYIT_ADI);
+    depoSil(ESKI_KAYIT_ADI);
     veri = bosVeri();
-    sonBilinen = hamOku().ham;
+    gecis = yeniGecis(null, true);   // eski sekme eski planı yazarsa geri alınmasın
+    depoYaz(GECIS_ADI, JSON.stringify(gecis));
+    const d = hamOku();
+    sonBilinen = d.ham;
+    sonEski = d.eski;
 }
 
 // Hiç kayıt var mı? (örnek program önerisi için)

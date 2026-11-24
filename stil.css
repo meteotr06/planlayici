@@ -210,7 +210,7 @@ header h1 span { color: var(--vurgu-metin); }
 
 /* Depolama engelliyse cikan KALICI uyari cubugu. Bildirim kutusu gibi
    kaybolmaz: "yazdiklarin kaydedilmiyor" mesaji gorulmeden gecmemeli. */
-#depoUyari {
+#depoUyari, .kalici-uyari {
     background: #7a1f1f;
     color: #fff5f5;
     border-bottom: 2px solid #ff6b6b;
@@ -218,6 +218,16 @@ header h1 span { color: var(--vurgu-metin); }
     font-size: 0.9rem;
     line-height: 1.4;
     text-align: center;
+}
+.kalici-uyari button {
+    background: transparent;
+    color: inherit;
+    border: 1px solid currentColor;
+    border-radius: 8px;
+    padding: 8px 14px;
+    min-height: 44px;
+    font: inherit;
+    cursor: pointer;
 }
 
 /* ---------- Kategori filtresi ---------- */

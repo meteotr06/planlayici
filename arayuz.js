@@ -1412,7 +1412,8 @@ function bildirimGoster(mesaj) {
         kutu.setAttribute("aria-atomic", "true");
         document.body.appendChild(kutu);
     }
-    kutu.textContent = mesaj;
+    // Sürümü eskiyen sekme yazmıyor: "eklendi" demek yalan olurdu.
+    kutu.textContent = surumEski ? "⚠️ Kaydedilmedi. Önce sayfayı yenile." : mesaj;
     kutu.classList.add("acik");
     clearTimeout(kutu._zaman);
     kutu._zaman = setTimeout(() => kutu.classList.remove("acik"), 2600);
@@ -1432,6 +1433,24 @@ function depolamaUyarisiGoster() {
                       "Uygulama çalışır ama YAZDIKLARIN KAYDEDİLMEZ — sekmeyi " +
                       "kapatınca kaybolur. (Gizli sekme veya site verisi engeli olabilir.)";
     document.body.prepend(bar);
+}
+
+// Kapanmayan uyarı şeridi (2,6 saniyelik bildirim bu işe yetmez).
+function kaliciUyari(id, metin, dugmeMetni, islev) {
+    let bar = document.getElementById(id);
+    if (!bar) {
+        bar = document.createElement("div");
+        bar.id = id;
+        bar.className = "kalici-uyari";
+        bar.setAttribute("role", "alert");
+        document.body.prepend(bar);
+    }
+    bar.textContent = metin + " ";
+    const dugme = document.createElement("button");
+    dugme.type = "button";
+    dugme.textContent = dugmeMetni;
+    dugme.onclick = () => islev(bar);
+    bar.appendChild(dugme);
 }
 
 function hizliEkle() {
@@ -1899,8 +1918,19 @@ cakismaUyarisi = () => bildirimGoster(yazilamayanVar
     ? "⚠️ Plan başka sekmede değişti ve bu sekmedekiler kaydedilemiyor. Ayarlardan 💾 Yedek al."
     : "🔄 Plan başka sekmede değişmişti, ekran tazelendi. Son işlemini tekrarla.");
 
+surumUyarisi = () => kaliciUyari("surumUyari",
+    "⚠️ Planlayıcının yeni sürümü başka sekmede açıldı. Bu sekme artık kaydetmiyor; planın güvende.",
+    "Sayfayı yenile", () => location.reload());
+
+eskiSekmeUyarisi = (adet) => kaliciUyari("eskiSekmeUyari",
+    "⚠️ Planlayıcının eski sürümü başka bir sekmede ya da kurulu uygulamada açık. " +
+    (adet ? "Orada eklediğin " + adet + " iş buraya alındı. " : "") +
+    "Orada attığın tikler, sildiklerin ve sayaçlar alınmadı: o sekmeyi kapat ya da yenile.",
+    "Tamam", (bar) => bar.remove());
+
 window.addEventListener("storage", (e) => {
-    if (e.key === null || e.key === KAYIT_ADI) tazele();   // null: depo topluca temizlendi
+    // null: depo topluca temizlendi
+    if (e.key === null || [KAYIT_ADI, ESKI_KAYIT_ADI, DAMGA_ADI].includes(e.key)) tazele();
 });
 // Arka planda dondurulan ya da geri tuşuyla dönülen sekmeye storage olayı
 // gelmeyebilir; öne gelince ayrıca bakılır.

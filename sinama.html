@@ -468,6 +468,162 @@ window.addEventListener("load", async function () {
     ol("iki sekme bölümü sonuna kadar koştu", false, String(hataIki && hataIki.stack || hataIki).slice(0, 300));
   }
 
+  /* ── 7) İKİ SEKME, AYRI SÜRÜM (24.11.2026) ─────────────────────────
+     Merkez gösterdi: 6. bölüm iki sekmeyi AYNI sürümle koşturuyor, o
+     yüzden yayından sonra açık kalan v30 sekmesinin ezdiğini göremezdi.
+     Ölçüldü (gerçek v30 kodu + yeni kod, iki gerçek sekme): eziyordu.
+
+     "v30 sekmesi" burada v30 kodunun kaydet ve yukle davranışının
+     aynısı: açılışta bir kez okur, sonra bellektekini topluca yazar,
+     diske hiç bakmaz. Damga bölümü ise gerçek cekirdek.js dosyasını
+     iki ayrı damgayla (v=31, v=32) yükler. */
+  try {
+    var ESKI = "haftalikPlanVerisi", GUN = 86400000;
+    var bekleMs = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    var disk7 = function (m) { return (localStorage.getItem(KAYIT_ADI) || "").indexOf(m) >= 0; };
+    var bellek7 = function (m) { return JSON.stringify(veri).indexOf(m) >= 0; };
+    var kimlik = function (ms) { return ms.toString(36) + "abcde"; };
+    var sonKimlik = 0;
+    var blok7 = function (m, ms) {
+      var t = ms || Date.now(); if (!ms) { t = Math.max(t, sonKimlik + 1); sonKimlik = t; }
+      return { id: kimlik(t), gun: 2, bas: "10:00", bit: "11:00", metin: m, kategori: "genel", not: "", tamam: false };
+    };
+    var bilgi7 = function (m) { return { gun: 1, metin: m, bas: "16:00", bit: "17:00" }; };
+    var eskiUyari = [];
+    async function eskiAc() {
+      sinamaTemizle();
+      var plan = { surum: 2, tekrarlayan: [], haftalar: {}, sonCheckin: tarihAnahtari(new Date()) };
+      plan.haftalar[bu] = { bloklar: [blok7("ORTAK", Date.now() - GUN)], tamamlananTekrar: [] };
+      localStorage.setItem(ESKI, JSON.stringify(plan));
+      var f = await cerceve('<scr' + 'ipt>var K="haftalikPlanVerisi";var veri=JSON.parse(localStorage.getItem(K));' +
+        'function kaydet(){localStorage.setItem(K,JSON.stringify(veri));}' +
+        'function ekle(h,b){(veri.haftalar[h]=veri.haftalar[h]||{bloklar:[],tamamlananTekrar:[]}).bloklar.push(b);kaydet();}</scr' + 'ipt>');
+      eskiUyari = []; eskiSekmeUyarisi = function (n) { eskiUyari.push(n); };
+      yukle();
+      await bekleMs(5);
+      return { f: f, w: f.contentWindow };
+    }
+
+    var v30 = await eskiAc(), eskiMetin = localStorage.getItem(ESKI);
+    ol("geçiş: eski plan yeni sürümde eksiksiz açılıyor ve diske alınıyor", bellek7("ORTAK") && disk7("ORTAK"));
+    blokEkle(bu, bilgi7("YENI"), false);
+    ol("yeni sürüm eski anahtara dokunmuyor", localStorage.getItem(ESKI) === eskiMetin);
+    v30.w.ekle(bu, blok7("ESKIEK"));
+    ol("v30 sekmesi yazınca yeni sürümün kaydı EZİLMİYOR", disk7("YENI") && disk7("ORTAK"));
+    taz();
+    ol("v30 sekmesinde eklenen iş yeni sürüme alınıyor ve söyleniyor",
+       bellek7("ESKIEK") && bellek7("YENI") && eskiUyari.length === 1 && eskiUyari[0] === 1, "uyarı=" + JSON.stringify(eskiUyari));
+    checkinKaydet();
+    ol("alınan iş diske yazılıyor, hiçbiri eksilmiyor", disk7("ESKIEK") && disk7("YENI") && disk7("ORTAK"));
+    var say7 = function (m) { return (localStorage.getItem(KAYIT_ADI) || "").split('"' + m + '"').length - 1; };
+    v30.w.kaydet(); taz(); v30.w.ekle(bu, blok7("ESKIEK2")); checkinKaydet();
+    ol("v30 sekmesi tekrar yazınca aynı iş İKİ KEZ alınmıyor", say7("ESKIEK") === 1 && say7("ESKIEK2") === 1,
+       say7("ESKIEK") + "/" + say7("ESKIEK2"));
+    veri.haftalar[bu].bloklar.filter(function (b) { return b.metin === "ESKIEK" || b.metin === "ORTAK"; })
+      .map(function (b) { return b.id; }).forEach(function (id) { blokSil(bu, id); });
+    v30.w.veri.sonCheckin = "x"; v30.w.kaydet(); taz(); checkinKaydet();
+    ol("yeni sürümde silinen iş, v30 sekmesi yazınca DİRİLMİYOR", !disk7('"ESKIEK"') && !disk7("ORTAK") && disk7("YENI"));
+    v30.f.remove();
+
+    v30 = await eskiAc();
+    blokEkle(bu, bilgi7("YENI"), false);
+    v30.w.ekle(bu, blok7("KAPALIYKEN"));
+    yukle();
+    ol("yeni sürüm kapalıyken v30 da eklenen iş, açılışta alınıyor ve diske yazılıyor", disk7("KAPALIYKEN") && disk7("YENI"));
+    localStorage.setItem(ESKI, "{bozuk");
+    var bz = taz();
+    ol("eski anahtar bozulursa yeni plan etkilenmiyor", bz === true && bellek7("YENI") && bellek7("ORTAK"));
+    v30.f.remove();
+
+    v30 = await eskiAc();
+    blokEkle(bu, bilgi7("YENI"), false);
+    localStorage.removeItem(ESKI);
+    taz();
+    ol("v30 sekmesinde tüm veri silinince yeni sürüm de boşalıyor", !bellek7("YENI") && !bellek7("ORTAK"));
+    yukle();
+    ol("ve diskte de kalmıyor", !disk7("YENI") && !disk7("ORTAK"));
+    v30.f.remove();
+
+    v30 = await eskiAc();
+    blokEkle(bu, bilgi7("YENI"), false);
+    tumVeriyiSil();
+    await bekleMs(5);
+    v30.w.ekle(bu, blok7("SONRADAN"));
+    yukle(); checkinKaydet();
+    ol("yeni sürümde silinen plan, v30 sekmesi yazınca geri gelmiyor; yalnız sonradan eklenen geliyor",
+       !disk7("ORTAK") && !disk7("YENI") && disk7("SONRADAN"));
+    ol("silinen plan eski anahtarda da bırakılmıyor", localStorage.getItem(ESKI) === null);
+    v30.f.remove();
+
+    v30 = await eskiAc();
+    v30.w.ekle(bu, blok7("YEDEKTEN ONCE"));
+    taz();
+    await bekleMs(5);
+    iceAktar(JSON.stringify({ surum: 2, haftalar: {}, tekrarlayan: [] }));
+    v30.w.veri.sonCheckin = "y"; v30.w.kaydet(); taz(); checkinKaydet();
+    ol("yedek yüklendikten sonra v30 sekmesinin eski işleri geri gelmiyor", !disk7("YEDEKTEN ONCE") && !disk7("ORTAK"));
+    v30.f.remove();
+
+    /* ── damga: v31 ve sonrası ── */
+    var surumAc = async function (v) {
+      var f = await cerceve('<meta charset="utf-8"><scr' + 'ipt src="cekirdek.js?v=' + v + '&t=' + damgaT + '"></scr' + 'ipt>');
+      f.contentWindow.yukle();
+      return f.contentWindow;
+    };
+    sinamaTemizle();
+    var w31 = await surumAc(31);
+    w31.blokEkle(bu, bilgi7("ILK31"), false);
+    var w32 = await surumAc(32);
+    ol("ön koşul: iki sekme AYRI damgayla açıldı", w31.eval("typeof DAMGA==='number'&&DAMGA") === 31 && w32.eval("typeof DAMGA==='number'&&DAMGA") === 32);
+    w31.blokEkle(bu, bilgi7("HALA31"), false);
+    ol("yeni sürüm yazmadan önce eski sekme kilitlenmiyor", disk7("HALA31"));
+    w32.blokEkle(bu, bilgi7("YENI32"), false);
+    var once32 = localStorage.getItem(KAYIT_ADI), su = 0;
+    w31.eval("surumUyarisi = function () { window.__su = (window.__su || 0) + 1; }");
+    w31.blokEkle(bu, bilgi7("RET31"), false); w31.soruEkle("fizik", 3); w31.kaydet();
+    ol("diskte daha yeni damga varsa eski sekme YAZAMIYOR, disk bire bir aynı",
+       localStorage.getItem(KAYIT_ADI) === once32 && disk7("YENI32") && !disk7("RET31"));
+    ol("eski sekme bir kez uyarıyor ve kaydedilmeyeni bellekte de tutmuyor",
+       w31.__su === 1 && JSON.stringify(w31.eval("veri")).indexOf("RET31") < 0 &&
+       JSON.stringify(w31.eval("veri")).indexOf("YENI32") >= 0, "uyarı=" + w31.__su);
+    w32.blokEkle(bu, bilgi7("DEVAM32"), false);
+    ol("yeni sekme yazmaya devam ediyor", disk7("DEVAM32") && disk7("YENI32"));
+    var w31b = await surumAc(31);
+    w31b.blokEkle(bu, bilgi7("YENILENDI31"), false);
+    ol("sayfa yenilenince kalıcı kilit yok: okur, birleştirir, damgayı düşürmez",
+       disk7("YENILENDI31") && disk7("DEVAM32") && localStorage.getItem("haftalikPlanDamga") === "32",
+       "damga=" + localStorage.getItem("haftalikPlanDamga"));
+    w31.frameElement.remove(); w32.frameElement.remove(); w31b.frameElement.remove();
+
+    /* ── gerçek ekran: uyarı şeritleri ── */
+    sinamaTemizle();
+    localStorage.setItem(KAYIT_ADI, JSON.stringify({ surum: 2, tekrarlayan: [], haftalar: {}, sonCheckin: tarihAnahtari(new Date()) }));
+    var sayfa7 = (await (await fetch("index.html?t=" + damgaT, { cache: "no-store" })).text())
+      .replace(/<script src="(guncelle|kurulum)\.js[^>]*><\/script>/g, "")
+      .replace(/navigator\.serviceWorker\.register\([^)]*\)/g, "0")
+      .replace(/\?v=\d+/g, "?v=31&t=" + damgaT);
+    var f7 = await cerceve(sayfa7), d7 = f7.contentDocument;
+    var ekle7 = function (m) { d7.getElementById("hizliGiris").value = m; d7.getElementById("hizliEkleBtn").click(); };
+    ekle7("cuma 18-19 SAGLAM");
+    ol("sağlam açılışta hiçbir uyarı şeridi yok, kayıt geçiyor",
+       disk7("SAGLAM") && !d7.getElementById("surumUyari") && !d7.getElementById("eskiSekmeUyari"));
+    localStorage.setItem(ESKI, JSON.stringify({ surum: 2, tekrarlayan: [], haftalar: {} }));
+    ol("eski sekme yazınca ekranda kapatılabilir uyarı çıkıyor",
+       await bekle(function () { return d7.getElementById("eskiSekmeUyari"); }) &&
+       (d7.querySelector("#eskiSekmeUyari button").click(), !d7.getElementById("eskiSekmeUyari")));
+    localStorage.setItem("haftalikPlanDamga", "99");
+    ol("yeni sürüm yazınca ekranda yenile uyarısı kendiliğinden çıkıyor",
+       await bekle(function () { return d7.querySelector("#surumUyari button"); }));
+    ekle7("cuma 20-21 YAZILMAZ");
+    ol("kilitli sekme eklendi DEMİYOR ve yazmıyor",
+       !disk7("YAZILMAZ") && disk7("SAGLAM") && /Kaydedilmedi/.test((d7.getElementById("bildirim") || {}).textContent || ""),
+       (d7.getElementById("bildirim") || {}).textContent);
+    f7.remove();
+    eskiSekmeUyarisi = null;
+  } catch (hataSurum) {
+    ol("ayrı sürüm bölümü sonuna kadar koştu", false, String(hataSurum && hataSurum.stack || hataSurum).slice(0, 300));
+  }
+
   // ── Sonuç ───────────────────────────────────────────────────────────
   sinamaTemizle();
   if (!sinamaIzinli) {
