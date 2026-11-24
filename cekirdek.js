@@ -969,7 +969,7 @@ function gunlukPlanla(satirlar, enerji, bugunGun, simdiDak) {
         const sonuc = hizliAyristir(satir, bugunGun);
         if (!sonuc) continue;
         if (sonuc.bas) {
-            blokEkle(anahtar, sonuc, sonuc.herHafta);
+            blokEkle(hizliHafta(sonuc, anahtar), sonuc, sonuc.herHafta);
             dogrudan++;
         } else {
             saatsizler.push(sonuc);
@@ -1032,6 +1032,31 @@ function yaziOnerileri() {
 
 // ---------- 💬 Sohbet asistanı ----------
 // Yazdığını anlar: plan sorar, istatistik verir, "yarın 16 matematik ekle" derse ekler.
+// Mesaj bir EKLEME EMRİ mi? Emirse emir sözleri ayıklanmış metin, değilse null.
+//
+// Sözcük sözcük bakılır, `\b` ile DEĞİL: JavaScript sözcük sınırı Türkçe
+// harfleri tanımaz, "yazılıya" içinde "yaz" + sınır görüyordu. Ölçüldü
+// (24.11.2026): "yazılıya kaç gün kaldı" sorusu cevaplanmıyor, plana
+// "ılıya kaç gün kaldı" diye görev ekleniyordu.
+// "yaz" mevsim de olabilir: yalnız mesajın SON sözüyse emirdir.
+function eklemeEmri(mesaj) {
+    const EMIR = ["ekle", "koy", "planla"];
+    const RICA = ["ekler", "ekleyebilir", "koyar", "planlar", "yazar"];
+    const NEZAKET = ["bana", "lütfen", "lutfen", "takvime", "programa"];
+    const parcalar = mesaj.trim().split(/\s+/);
+    const oz = parcalar.map(p => sozAnahtari(p).replace(/[.,;:!?]+$/, ""));
+    const at = oz.map(o => NEZAKET.map(sozAnahtari).includes(o));
+    let emir = false;
+    oz.forEach((o, i) => {
+        if (EMIR.includes(o)) { emir = true; at[i] = true; }
+        if (RICA.includes(o) && oz[i + 1] === "misin") { emir = true; at[i] = at[i + 1] = true; }
+    });
+    let son = oz.length - 1;
+    while (son >= 0 && at[son]) son--;
+    if (son >= 0 && oz[son] === "yaz") { emir = true; at[son] = true; }
+    return emir ? parcalar.filter((p, i) => !at[i]).join(" ") : null;
+}
+
 function sohbetCevabi(mesaj) {
     const m = mesaj.toLocaleLowerCase("tr").trim();
     if (!m) return null;
@@ -1048,13 +1073,15 @@ function sohbetCevabi(mesaj) {
     };
 
     // Ekleme niyeti
-    if (/(ekle|koyar mısın|koy|planla|yaz)\b/.test(m)) {
-        const temiz = mesaj.replace(/\b(ekleyebilir misin|ekler misin|ekle|koyar mısın|koy|planla|yazar mısın|yaz|bana|lütfen|lutfen|takvime|programa)\b/gi, " ").trim();
+    const temiz = eklemeEmri(mesaj);
+    if (temiz !== null) {
         const sonuc = hizliAyristir(temiz, bugunGun);
         if (sonuc && sonuc.metin) {
-            blokEkle(anahtar, sonuc, sonuc.herHafta);
+            const hedefHafta = hizliHafta(sonuc, anahtar);
+            blokEkle(hedefHafta, sonuc, sonuc.herHafta);
             if (sonuc.bas) {
-                return "Ekledim ✔ " + GUNLER[sonuc.gun] + " " + sonuc.bas + "–" + sonuc.bit + ": " +
+                return "Ekledim ✔ " + GUNLER[sonuc.gun] +
+                       (hedefHafta !== anahtar ? " (" + hizliTarihMetni(sonuc) + ")" : "") + " " + sonuc.bas + "–" + sonuc.bit + ": " +
                        sonuc.metin + (sonuc.herHafta ? " (her hafta 🔁)" : "");
             }
             return "Saat söylemedin, \"" + sonuc.metin + "\" işini 🕓 Boş Vakitte listesine koydum. Boş bir saatine yerleştirmemi istersen \"önerin var mı\" diye sor.";
@@ -1329,11 +1356,20 @@ const KATEGORI_IPUCLARI = {
               "gezme", "arkadaş", "arkadas", "sosyal", "tatil"]
 };
 
+// Küçük harf + noktasız ı = i. Türkçe küçültme "PAZARTESI" yazımını
+// "pazartesı" yapar; İngilizce klavyede büyük harfle yazan kullanıcının günü
+// tanınmıyor, iş SESSİZCE bugüne ekleniyordu (24.11.2026, ölçüldü).
+// Öteki harfler bilerek katlanmaz: "şal" sözcüğü "sal" (salı) sayılmasın.
+function sozAnahtari(soz) {
+    return String(soz).toLocaleLowerCase("tr").replace(/ı/g, "i");
+}
+
 function kategoriTahminEt(kelimeler) {
     for (const k of kelimeler) {
-        const kucuk = k.toLocaleLowerCase("tr");
+        const kucuk = sozAnahtari(k);
         for (const kategori in KATEGORI_IPUCLARI) {
-            for (const ipucu of KATEGORI_IPUCLARI[kategori]) {
+            for (const ham of KATEGORI_IPUCLARI[kategori]) {
+                const ipucu = sozAnahtari(ham);
                 if (kucuk === ipucu || (ipucu.length >= 4 && kucuk.startsWith(ipucu))) {
                     return kategori;
                 }
@@ -1352,11 +1388,17 @@ function saatOku(parca) {
     return s * 60 + d;
 }
 
+//
+// haftaOfset: "bugün" ve "yarın" TAKVİM günüdür, bakılan haftaya göre değil
+// bugüne göre hesaplanır: 0 = bu hafta, 1 = gelecek hafta (Pazar günü "yarın").
+// Gün adı yazıldıysa ya da gün yoksa null: çağıran kendi haftasını kullanır.
+// Ölçüldü (24.11.2026): Pazar günü "yarın 16 matematik" o haftanın
+// Pazartesisine, yani 6 gün ÖNCESİNE yazılıyordu.
 function hizliAyristir(metin, varsayilanGun) {
     metin = metin.trim();
     if (!metin) return null;
     const parcalar = metin.split(/\s+/);
-    let gun = null, herHafta = false, basDak = null, bitDak = null;
+    let gun = null, herHafta = false, basDak = null, bitDak = null, haftaOfset = null;
     const kalan = [];
 
     for (const parca of parcalar) {
@@ -1364,9 +1406,14 @@ function hizliAyristir(metin, varsayilanGun) {
 
         if (kucuk === "her") { herHafta = true; continue; }
         if (kucuk === "hafta" && herHafta) { continue; }
-        if (kucuk === "bugün" || kucuk === "bugun") { gun = varsayilanGun; continue; }
-        if (kucuk === "yarın" || kucuk === "yarin") { gun = (varsayilanGun + 1) % 7; continue; }
-        if (GUN_SOZLUGU[kucuk] !== undefined && gun === null) { gun = GUN_SOZLUGU[kucuk]; continue; }
+        if (kucuk === "bugün" || kucuk === "bugun") { gun = varsayilanGun; haftaOfset = 0; continue; }
+        if (kucuk === "yarın" || kucuk === "yarin") {
+            gun = (varsayilanGun + 1) % 7;
+            haftaOfset = varsayilanGun === 6 ? 1 : 0;
+            continue;
+        }
+        const gunNo = GUN_SOZLUGU[kucuk] !== undefined ? GUN_SOZLUGU[kucuk] : GUN_SOZLUGU[sozAnahtari(kucuk)];
+        if (gunNo !== undefined && gun === null) { gun = gunNo; continue; }
 
         // "16-17" ya da "16:30-18" aralığı
         const aralik = kucuk.match(/^(\d{1,2}(?:[:.]\d{2})?)-(\d{1,2}(?:[:.]\d{2})?)$/);
@@ -1392,14 +1439,31 @@ function hizliAyristir(metin, varsayilanGun) {
 
     if (basDak === null) {
         // Saat yok: boş vakitte listesine
-        return { gun: -1, bas: null, bit: null, metin: baslik, kategori, herHafta };
+        return { gun: -1, bas: null, bit: null, metin: baslik, kategori, herHafta, haftaOfset };
     }
     if (bitDak === null) bitDak = Math.min(basDak + 60, 1439); // süre verilmediyse 1 saat
     if (bitDak <= basDak) return null;
     if (gun === null) gun = varsayilanGun;
 
     const cevir = (dk) => String(Math.floor(dk / 60)).padStart(2, "0") + ":" + String(dk % 60).padStart(2, "0");
-    return { gun, bas: cevir(basDak), bit: cevir(bitDak), metin: baslik, kategori, herHafta };
+    return { gun, bas: cevir(basDak), bit: cevir(bitDak), metin: baslik, kategori, herHafta, haftaOfset };
+}
+
+// Ayrıştırılan iş hangi haftaya yazılacak?
+function hizliHafta(sonuc, varsayilanAnahtar) {
+    if (sonuc.haftaOfset === null || sonuc.haftaOfset === undefined) return varsayilanAnahtar;
+    const t = new Date();
+    t.setDate(t.getDate() + 7 * sonuc.haftaOfset);
+    return haftaAnahtari(t);
+}
+
+// İşin takvim tarihi ("30 Kasım"); yalnız haftaOfset bilinen işler için.
+function hizliTarihMetni(sonuc) {
+    const AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+                   "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+    const t = haftaBaslangici(new Date());
+    t.setDate(t.getDate() + 7 * (sonuc.haftaOfset || 0) + Math.max(0, sonuc.gun));
+    return t.getDate() + " " + AYLAR[t.getMonth()];
 }
 
 // ================= AKILLI ASİSTAN =================

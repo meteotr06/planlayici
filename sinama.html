@@ -719,6 +719,66 @@ window.addEventListener("load", async function () {
     ol("ayrı sürüm bölümü sonuna kadar koştu", false, String(hataSurum && hataSurum.stack || hataSurum).slice(0, 300));
   }
 
+  /* ── 8) HIZLI EKLE VE ASİSTAN: YANLIŞ GÜN, ÇÖP GÖREV (24.11.2026) ────
+     Ölçüldü (gerçek sayfa, saat 29.11.2026 Pazar kabul edilerek):
+       "yarın 16-17 matematik"  -> O HAFTANIN Pazartesisi (6 gün önce)
+       gelecek haftaya bakarken "bugün 20-21 kimya" -> gelecek hafta
+       "PAZARTESI 16 mat"       -> bugün, başlıkta PAZARTESI
+       "yazılıya kaç gün kaldı" -> "ılıya kaç gün kaldı" diye görev eklendi */
+  try {
+    var ay8 = function (m, g) { return hizliAyristir(m, g === undefined ? 1 : g) || {}; };
+    var gunOk = [["PAZARTESI 16 mat", 0], ["CUMARTESI 16 mat", 5], ["PAZARTESİ 16 mat", 0], ["pazartesi 16 mat", 0],
+      ["SALI 16 mat", 1], ["sali 16 mat", 1], ["ÇARŞAMBA 16 mat", 2], ["CARSAMBA 16 mat", 2], ["PERSEMBE 16 mat", 3], ["Pzt 16 mat", 0]];
+    var yanlisGun = gunOk.filter(function (x) { var r = ay8(x[0], 4); return r.gun !== x[1] || r.metin !== "mat"; }).map(function (x) { return x[0]; });
+    ol("gün adı her yazımda tanınıyor (büyük harf, noktasız I, aksansız)", yanlisGun.length === 0, yanlisGun.join(", "));
+    ol("gün adı olmayan sözcük güne çevrilmiyor (şal, salon)", ay8("şal al 16", 4).gun === 4 && ay8("salon 16", 4).gun === 4);
+    ol("büyük harf ders adları kategorisini buluyor",
+       ["INGILIZCE 16", "MATEMATIK 16", "FIZIK 16", "İngilizce 16"].every(function (m) { return ay8(m).kategori === "ders"; }));
+
+    ol("yarın: Pazar günü gelecek haftaya, öteki günler bu haftaya",
+       ay8("yarın 16 mat", 6).haftaOfset === 1 && ay8("yarın 16 mat", 6).gun === 0 &&
+       ay8("yarın 16 mat", 5).haftaOfset === 0 && ay8("bugün 16 mat", 6).haftaOfset === 0);
+    ol("gün adıyla yazınca hafta zorlanmıyor (bakılan hafta)", ay8("cuma 16 mat").haftaOfset === null && ay8("16 mat").haftaOfset === null);
+
+    sinamaTemizle();
+    localStorage.setItem(KAYIT_ADI, JSON.stringify({ surum: 2, tekrarlayan: [], haftalar: {}, sonCheckin: "2026-11-29" }));
+    var t8 = Date.now(), s8 = (await (await fetch("index.html?t=" + t8, { cache: "no-store" })).text())
+      .replace(/<script src="(guncelle|kurulum)\.js[^>]*><\/script>/g, "")
+      .replace(/navigator\.serviceWorker\.register\([^)]*\)/g, "0")
+      .replace(/\?v=\d+/g, "?t=" + t8);
+    var f8 = await cerceve(s8), E8 = f8.contentWindow, d8 = f8.contentDocument;
+    E8.eval("(function(){var D=Date,s=new D(2026,10,29,20,0,0).getTime();window.Date=class extends D{constructor(){if(arguments.length)super(...arguments);else super(s);}static now(){return s;}};})(); haftaKaydirma=0; ciz();");
+    var ekle8 = function (m) { d8.getElementById("hizliGiris").value = m; d8.getElementById("hizliEkleBtn").click(); };
+    var nerede = function (m) {
+      var v = JSON.parse(localStorage.getItem(KAYIT_ADI)), y = [];
+      for (var h in v.haftalar) v.haftalar[h].bloklar.forEach(function (b) { if (b.metin === m) y.push(h + ":" + b.gun); });
+      return y.join(",");
+    };
+    ekle8("yarın 16-17 YARINPAZAR");
+    ol("Pazar günü yarın yazılan iş GEÇMİŞE düşmüyor, gelecek haftanın Pazartesisi", nerede("YARINPAZAR") === "2026-W49:0", nerede("YARINPAZAR"));
+    ol("ekranda görünmeyen haftaya yazılınca tarihi söyleniyor", /30 Kasım/.test(d8.getElementById("bildirim").textContent), d8.getElementById("bildirim").textContent);
+    E8.eval("haftaKaydirma=1; ciz();");
+    ekle8("bugün 20-21 BUGUNKU"); ekle8("cuma 10-11 CUMA");
+    ol("gelecek haftaya bakarken bugün yazılan iş BU haftaya gidiyor", nerede("BUGUNKU") === "2026-W48:6", nerede("BUGUNKU"));
+    ol("gelecek haftaya bakarken gün adıyla yazılan iş bakılan haftaya gidiyor", nerede("CUMA") === "2026-W49:4", nerede("CUMA"));
+    E8.eval("haftaKaydirma=0;");
+    var soh8 = function (m) { return E8.sohbetCevabi(m); };
+    var c8 = soh8("yarın 18-19 ASISTANYARIN ekle");
+    ol("asistan da Pazar günü yarını gelecek haftaya yazıyor ve tarihi söylüyor",
+       nerede("ASISTANYARIN") === "2026-W49:0" && /30 Kasım/.test(c8), nerede("ASISTANYARIN") + " | " + c8);
+    var gunlukEski = localStorage.getItem(KAYIT_ADI);
+    var sorular8 = ["yazılıya kaç gün kaldı", "yazın ne yapsam", "yazılı sınavıma kaç gün var", "yaz tatiline kaç gün var"];
+    var ekleyen = sorular8.filter(function (m) { localStorage.setItem(KAYIT_ADI, gunlukEski); E8.tazele(); soh8(m); return localStorage.getItem(KAYIT_ADI) !== gunlukEski; });
+    ol("asistana sorulan soru görev EKLEMİYOR", ekleyen.length === 0, ekleyen.join(", "));
+    var emir = [["yarın 16-17 yazılıya çalış ekle", "yazılıya çalış"], ["cuma 10-11 fizik koy", "fizik"], ["lütfen salı 9-10 kimya planla", "kimya"],
+      ["salı 12-13 biyoloji yaz", "biyoloji"], ["salı 13-14 tarih ekler misin", "tarih"], ["salı 14-15 edebiyat koyar mısın", "edebiyat"], ["EKLE cuma 8-9 din", "din"]];
+    var tutmayan = emir.filter(function (x) { localStorage.setItem(KAYIT_ADI, gunlukEski); E8.tazele(); soh8(x[0]); return !nerede(x[1]); }).map(function (x) { return x[0]; });
+    ol("ekleme emirleri çalışıyor ve iş adı bozulmuyor", tutmayan.length === 0, tutmayan.join(" | "));
+    f8.remove();
+  } catch (hata8) {
+    ol("hızlı ekle bölümü sonuna kadar koştu", false, String(hata8 && hata8.stack || hata8).slice(0, 300));
+  }
+
   // ── Sonuç ───────────────────────────────────────────────────────────
   sinamaTemizle();
   if (!sinamaIzinli) {

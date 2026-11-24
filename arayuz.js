@@ -1479,14 +1479,17 @@ function hizliEkle() {
     }
     tazele();
     if (surumEski) { bildirimGoster(""); return; }   // kutudaki yazı silinmesin
-    blokEkle(bakilanAnahtar(), sonuc, sonuc.herHafta);
+    const hedefHafta = hizliHafta(sonuc, bakilanAnahtar());
+    blokEkle(hedefHafta, sonuc, sonuc.herHafta);
+    // Ekranda görünmeyen haftaya yazıldıysa tarihi söyle: "nereye gitti" denmesin.
+    const tarihEki = hedefHafta !== bakilanAnahtar() ? " (" + hizliTarihMetni(sonuc) + ")" : "";
     giris.value = "";
     ciz();
     const kat = KATEGORILER[sonuc.kategori];
     if (sonuc.gun === -1) {
-        bildirimGoster("✔ Boş vakitte listesine eklendi: " + kat.emoji + " " + sonuc.metin);
+        bildirimGoster("✔ Boş vakitte listesine eklendi" + (tarihEki ? " (" + (sonuc.haftaOfset ? "gelecek" : "bu") + " hafta)" : "") + ": " + kat.emoji + " " + sonuc.metin);
     } else {
-        bildirimGoster("✔ " + GUN_ADLARI[sonuc.gun] + " " + sonuc.bas + "–" + sonuc.bit +
+        bildirimGoster("✔ " + GUN_ADLARI[sonuc.gun] + tarihEki + " " + sonuc.bas + "–" + sonuc.bit +
                        " → " + kat.emoji + " " + sonuc.metin + (sonuc.herHafta ? " (her hafta 🔁)" : ""));
     }
 }
