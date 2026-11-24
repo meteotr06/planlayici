@@ -774,6 +774,33 @@ window.addEventListener("load", async function () {
       ["salı 12-13 biyoloji yaz", "biyoloji"], ["salı 13-14 tarih ekler misin", "tarih"], ["salı 14-15 edebiyat koyar mısın", "edebiyat"], ["EKLE cuma 8-9 din", "din"]];
     var tutmayan = emir.filter(function (x) { localStorage.setItem(KAYIT_ADI, gunlukEski); E8.tazele(); soh8(x[0]); return !nerede(x[1]); }).map(function (x) { return x[0]; });
     ol("ekleme emirleri çalışıyor ve iş adı bozulmuyor", tutmayan.length === 0, tutmayan.join(" | "));
+
+    /* günlük karşılama: saatsiz satırda yazılan gün yutulmasın */
+    var gunKur = function (g, saat) {
+      E8.eval("(function(){var D=Object.getPrototypeOf(Date),s=new D(2026,10," + g + "," + saat + ",0,0).getTime();window.Date=class extends D{constructor(){if(arguments.length)super(...arguments);else super(s);}static now(){return s;}};})();");
+      localStorage.setItem(KAYIT_ADI, JSON.stringify({ surum: 2, tekrarlayan: [], haftalar: {}, sonCheckin: null }));
+      E8.tazele();
+    };
+    gunKur(25, 10);                                   // 25.11.2026 Çarşamba 10:00, W48
+    var s1 = E8.gunlukPlanla(["yarın YARINSAATSIZ", "cuma CUMASAATSIZ", "GUNSUZ", "bugün BUGUNSAATSIZ", "pazartesi GECMISGUN"], "normal", 2, 600);
+    ol("ön koşul: Çarşamba kabul edildi", E8.haftaAnahtari(new E8.Date()) === "2026-W48" && E8.eval("(new Date().getDay()+6)%7") === 2);
+    ol("karşılama: saatsiz yarın satırı YARINA yerleşiyor", nerede("YARINSAATSIZ") === "2026-W48:3", nerede("YARINSAATSIZ"));
+    ol("karşılama: saatsiz cuma satırı CUMAYA yerleşiyor", nerede("CUMASAATSIZ") === "2026-W48:4", nerede("CUMASAATSIZ"));
+    ol("karşılama: gün yazılmayan ve bugün yazılan satır bugüne yerleşiyor", nerede("GUNSUZ") === "2026-W48:2" && nerede("BUGUNSAATSIZ") === "2026-W48:2", nerede("GUNSUZ") + " " + nerede("BUGUNSAATSIZ"));
+    ol("karşılama: geçmiş gün adı bugüne ya da geçmişe değil, boş vakitte listesine", nerede("GECMISGUN") === "2026-W48:-1", nerede("GECMISGUN"));
+    ol("karşılama: sayılar doğru (4 yerleşti, 1 listeye)", s1.yerlesen === 4 && s1.listeye === 1 && s1.dogrudan === 0, JSON.stringify(s1));
+    var cakisan = (function () {
+      var b = JSON.parse(localStorage.getItem(KAYIT_ADI)).haftalar["2026-W48"].bloklar.filter(function (x) { return x.gun === 2; });
+      return b.some(function (x, i) { return b.some(function (y, j) { return j > i && x.bas < y.bit && y.bas < x.bit; }); });
+    })();
+    ol("karşılama: aynı güne yerleşenler üst üste binmiyor", !cakisan);
+    gunKur(29, 20);                                   // Pazar 20:00
+    E8.gunlukPlanla(["yarın PAZARSAATSIZ", "yarın 16-17 PAZARSAATLI"], "normal", 6, 1200);
+    ol("karşılama: Pazar günü saatsiz yarın GELECEK haftanın Pazartesisine", nerede("PAZARSAATSIZ") === "2026-W49:0", nerede("PAZARSAATSIZ"));
+    ol("karşılama: Pazar günü saatli yarın da gelecek haftaya", nerede("PAZARSAATLI") === "2026-W49:0", nerede("PAZARSAATLI"));
+    var pz = JSON.parse(localStorage.getItem(KAYIT_ADI)).haftalar["2026-W49"] || { bloklar: [] };
+    var pa = pz.bloklar.filter(function (b) { return b.metin === "PAZARSAATSIZ"; })[0];
+    ol("karşılama: gelecek haftadaki dolu saate binmiyor", !!pa && !(pa.bas < "17:00" && "16:00" < pa.bit), pa && pa.bas + "-" + pa.bit);
     f8.remove();
   } catch (hata8) {
     ol("hızlı ekle bölümü sonuna kadar koştu", false, String(hata8 && hata8.stack || hata8).slice(0, 300));

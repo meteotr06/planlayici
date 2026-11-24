@@ -976,22 +976,35 @@ function gunlukPlanla(satirlar, enerji, bugunGun, simdiDak) {
         }
     }
 
-    // Saatsizleri boş yerlere dağıt: bugün şu andan sonrası, olmazsa sonraki günler
+    // Saatsizleri boş yerlere dağıt: bugün şu andan sonrası, olmazsa sonraki günler.
+    // Satırda gün yazıldıysa ("yarın ödev", "cuma ödev") YALNIZ o güne bakılır.
+    // Ölçüldü (24.11.2026): yazılan gün yutuluyor, iş bugüne yerleşiyordu.
     const ekDolu = {};
     for (const gorev of saatsizler) {
+        const hafta = hizliHafta(gorev, anahtar);
+        const buHafta = hafta === anahtar;
+        const istenen = gorev.istenenGun;
+        const gunVar = istenen !== null && istenen !== undefined;
+        let gunler = [];
+        if (!gunVar) for (let g = bugunGun; g < 7; g++) gunler.push(g);
+        // Geçmişte kalan gün adı tahmin edilmez: ne geçmişe ne bugüne, listeye gider.
+        else if (!buHafta || istenen >= bugunGun) gunler = [istenen];
+
         let yerlesti = false;
-        for (let g = bugunGun; g < 7 && !yerlesti; g++) {
-            const enErken = g === bugunGun ? Math.max(simdiDak, 8 * 60) : (g < 5 ? 16 * 60 : 9 * 60);
-            for (const a of bosAraliklar(anahtar, g, Math.min(sure, 45), enErken, 22 * 60 + 30)) {
+        for (const g of gunler) {
+            if (yerlesti) break;
+            const enErken = buHafta && g === bugunGun ? Math.max(simdiDak, 8 * 60) : (g < 5 ? 16 * 60 : 9 * 60);
+            const yer = hafta + ":" + g;
+            for (const a of bosAraliklar(hafta, g, Math.min(sure, 45), enErken, 22 * 60 + 30)) {
                 let bas = Math.max(a.bas, enErken);
-                for (const [ds, de] of (ekDolu[g] || []).sort((x, y) => x[0] - y[0])) {
+                for (const [ds, de] of (ekDolu[yer] || []).sort((x, y) => x[0] - y[0])) {
                     if (bas < de && bas + 45 > ds) bas = de;
                 }
                 if (bas + 45 <= a.bit) {
                     const bit = Math.min(bas + sure, a.bit);
-                    blokEkle(anahtar, { gun: g, bas: saatYaz(bas), bit: saatYaz(bit),
-                                        metin: gorev.metin, kategori: gorev.kategori }, false);
-                    (ekDolu[g] = ekDolu[g] || []).push([bas, bit]);
+                    blokEkle(hafta, { gun: g, bas: saatYaz(bas), bit: saatYaz(bit),
+                                      metin: gorev.metin, kategori: gorev.kategori }, false);
+                    (ekDolu[yer] = ekDolu[yer] || []).push([bas, bit]);
                     yerlesti = true;
                     yerlesen++;
                     break;
@@ -1000,7 +1013,7 @@ function gunlukPlanla(satirlar, enerji, bugunGun, simdiDak) {
         }
         if (!yerlesti) {
             // Hiç boş yer yoksa "Boş vakitte" listesine koy, kaybolmasın
-            blokEkle(anahtar, { gun: -1, metin: gorev.metin, kategori: gorev.kategori }, false);
+            blokEkle(hafta, { gun: -1, metin: gorev.metin, kategori: gorev.kategori }, false);
             listeye++;
         }
     }
@@ -1439,7 +1452,7 @@ function hizliAyristir(metin, varsayilanGun) {
 
     if (basDak === null) {
         // Saat yok: boş vakitte listesine
-        return { gun: -1, bas: null, bit: null, metin: baslik, kategori, herHafta, haftaOfset };
+        return { gun: -1, bas: null, bit: null, metin: baslik, kategori, herHafta, haftaOfset, istenenGun: gun };
     }
     if (bitDak === null) bitDak = Math.min(basDak + 60, 1439); // süre verilmediyse 1 saat
     if (bitDak <= basDak) return null;
