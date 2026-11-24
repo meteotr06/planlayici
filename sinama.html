@@ -618,6 +618,29 @@ window.addEventListener("load", async function () {
     ol("kilitli sekme eklendi DEMİYOR ve yazmıyor",
        !disk7("YAZILMAZ") && disk7("SAGLAM") && /Kaydedilmedi/.test((d7.getElementById("bildirim") || {}).textContent || ""),
        (d7.getElementById("bildirim") || {}).textContent);
+    var E7 = f7.contentWindow, uy7 = [];
+    E7.alert = function (m) { uy7.push(m); };
+    ol("kilitli sekmede hızlı ekleme kutusundaki yazı silinmiyor",
+       d7.getElementById("hizliGiris").value === "cuma 20-21 YAZILMAZ", d7.getElementById("hizliGiris").value);
+    E7.eval("pencereAc(null, 1, '16:00', '17:00')");
+    d7.getElementById("mBaslik").value = "PENCEREDE KALAN";
+    d7.getElementById("mKaydet").click();
+    ol("kilitli sekmede pencere yazılanı atıp sessizce KAPANMIYOR",
+       !d7.getElementById("kaplama").classList.contains("gizli") &&
+       d7.getElementById("mBaslik").value === "PENCEREDE KALAN" && uy7.length === 1, "uyarı=" + uy7.length);
+    d7.getElementById("mKopyala").click();
+    ol("kopyala da aynı korumada", !d7.getElementById("kaplama").classList.contains("gizli") && uy7.length === 2);
+    E7.eval("pencereKapat(); checkinAc()");
+    d7.getElementById("checkinGorevler").value = "matematik 40 soru";
+    d7.getElementById("checkinPlanla").click();
+    ol("günlük karşılamadaki yazı silinmiyor",
+       d7.getElementById("checkinGorevler").value === "matematik 40 soru" && uy7.length === 3);
+    d7.getElementById("checkinKaplama").classList.add("gizli");
+    d7.getElementById("sohbetGiris").value = "yarın 16-17 matematik ekle";
+    d7.getElementById("sohbetGonder").click();
+    ol("asistan kilitli sekmede ekledim DEMİYOR",
+       d7.getElementById("sohbetGiris").value === "yarın 16-17 matematik ekle" && d7.getElementById("sohbetKutu").textContent === "",
+       d7.getElementById("sohbetKutu").textContent.slice(0, 60));
     f7.remove();
     eskiSekmeUyarisi = null;
   } catch (hataSurum) {

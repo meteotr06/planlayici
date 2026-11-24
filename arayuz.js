@@ -896,6 +896,16 @@ function pencereAc(id, gun, bas, bit) {
     document.getElementById("mBaslik").focus();
 }
 
+// Yazılı emek atılmadan önce sorulur: bu sekme hâlâ yazabiliyor mu?
+// Yazamıyorsa söyler; pencere açık, kutudaki yazı yerinde kalır.
+function yazilabilirMi() {
+    tazele();
+    if (!surumEski) return true;
+    alert("Kaydedilmedi: Planlayıcının yeni sürümü başka sekmede açıldı. " +
+          "Yazdığını kopyala, sonra sayfayı yenile.");
+    return false;
+}
+
 function pencereKapat() { kaplama.classList.add("gizli"); }
 
 function pencereBilgisi() {
@@ -921,6 +931,7 @@ kaplama.onclick = (e) => { if (e.target === kaplama) pencereKapat(); };
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") pencereKapat(); });
 
 document.getElementById("mKaydet").onclick = () => {
+    if (!yazilabilirMi()) return;
     const bilgi = pencereBilgisi();
     if (!pencereGecerliMi(bilgi)) return;
     const herHafta = document.getElementById("mTekrar").checked;
@@ -946,6 +957,7 @@ document.getElementById("mKaydet").onclick = () => {
 };
 
 document.getElementById("mKopyala").onclick = () => {
+    if (!yazilabilirMi()) return;
     const bilgi = pencereBilgisi();
     if (!pencereGecerliMi(bilgi)) return;
     blokEkle(bakilanAnahtar(), bilgi, document.getElementById("mTekrar").checked);
@@ -992,6 +1004,7 @@ document.getElementById("checkinGec").onclick = () => {
 checkinKaplama.onclick = (e) => { if (e.target === checkinKaplama) checkinKaplama.classList.add("gizli"); };
 
 document.getElementById("checkinPlanla").onclick = () => {
+    if (!yazilabilirMi()) return;
     const satirlar = document.getElementById("checkinGorevler").value
         .split("\n").map(s => s.trim()).filter(Boolean);
     const enerji = document.querySelector(".enerji.secili")?.dataset.enerji || "normal";
@@ -1163,6 +1176,7 @@ document.getElementById("icsBtn").onclick = () => {
 document.getElementById("yedekYukleGiris").onchange = (e) => {
     const dosya = e.target.files[0];
     if (!dosya) return;
+    if (!yazilabilirMi()) { e.target.value = ""; return; }
     if (!confirm("Yedek yüklenince ŞU ANKİ TÜM VERİ yedektekiyle değişir. Devam edilsin mi?")) {
         e.target.value = "";
         return;
@@ -1249,6 +1263,8 @@ function sohbetGonder() {
     const giris = document.getElementById("sohbetGiris");
     const mesaj = giris.value.trim();
     if (!mesaj) return;
+    tazele();
+    if (surumEski) { bildirimGoster(""); return; }   // "ekledim" demek yalan olurdu
     giris.value = "";
     sohbetMesajCiz(mesaj, "ben");
     const cevap = sohbetCevabi(mesaj);
@@ -1461,6 +1477,8 @@ function hizliEkle() {
         bildirimGoster("Anlayamadım 🤔 Örnek: salı 16-17 matematik");
         return;
     }
+    tazele();
+    if (surumEski) { bildirimGoster(""); return; }   // kutudaki yazı silinmesin
     blokEkle(bakilanAnahtar(), sonuc, sonuc.herHafta);
     giris.value = "";
     ciz();
