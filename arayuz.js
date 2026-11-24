@@ -703,6 +703,7 @@ function blokTusu(e, b, anahtar) {
     // (mousedown içinde `e.target === kutucuk` denetimi) — klavyede de olmalı.
     if (e.target !== e.currentTarget) return;
 
+    tazele();   // başka sekme bu bloğu değiştirmiş olabilir: eski metinle yazma
     const tam = blokBul(anahtar, b.id);
     if (!tam) return;
 
@@ -836,27 +837,51 @@ document.addEventListener("mouseup", () => {
 
     if (!s.tasindi) {           // Yerinden oynamadı: bu bir tıklamaydı
         pencereAc(s.id);
+        cizimBorcunuOde();      // sürüklerken ertelenen tazeleme varsa
+        return;
+    }
+    // Sürükleme sürerken başka sekme bloğu değiştirmiş olabilir. Sürükleme
+    // yalnız YER değiştirir; metni, kategoriyi, notu diskteki hâlinden al.
+    tazele();
+    const simdiki = blokBul(bakilanAnahtar(), s.id);
+    if (!simdiki) {
+        bildirimGoster("Bu blok başka sekmede silinmiş, taşınmadı.");
+        ciz();
         return;
     }
     const bilgi = {
         gun: s.yeniGun,
         bas: dakToSaat(s.yeniBas),
         bit: dakToSaat(s.tur === "uzat" ? s.yeniBit : s.yeniBas + (s.bitDak - s.basDak)),
-        metin: s.bilgi.metin,
-        kategori: s.bilgi.kategori,
-        not: s.bilgi.not || ""
+        metin: simdiki.metin,
+        kategori: simdiki.kategori,
+        not: simdiki.not || ""
     };
     if (s.tur === "uzat") { bilgi.gun = s.gun; bilgi.bas = dakToSaat(s.basDak); }
-    blokGuncelle(bakilanAnahtar(), s.id, bilgi, s.bilgi.tekrarli);
+    blokGuncelle(bakilanAnahtar(), s.id, bilgi, simdiki.tekrarli);
     ciz();
 });
 
 // ---------- Blok penceresi (ekle / düzenle) ----------
 const kaplama = document.getElementById("kaplama");
 
+let pencereIlkHali = null;  // düzenlenen bloğun pencere açıldığı andaki hâli
+
+// "tamam" işareti bilerek yok: öteki sekmede tik atmak düzenlemeyle çakışmaz,
+// blokGuncelle işareti zaten koruyor.
+function blokOzu(b) {
+    return JSON.stringify([b.gun, b.bas, b.bit, b.metin, b.kategori, b.not || "", !!b.tekrarli]);
+}
+
 function pencereAc(id, gun, bas, bit) {
     duzenlenenId = id;
     const b = id ? blokBul(bakilanAnahtar(), id) : null;
+    if (id && !b) {
+        bildirimGoster("Bu blok başka sekmede silinmiş.");
+        ciz();
+        return;
+    }
+    pencereIlkHali = b ? blokOzu(b) : null;
     document.getElementById("pencereBaslik").textContent = b ? "Bloğu Düzenle" : "Yeni Blok";
     document.getElementById("mBaslik").value = b ? b.metin : "";
     document.getElementById("mGun").value = b ? b.gun : gun;
@@ -899,7 +924,22 @@ document.getElementById("mKaydet").onclick = () => {
     const bilgi = pencereBilgisi();
     if (!pencereGecerliMi(bilgi)) return;
     const herHafta = document.getElementById("mTekrar").checked;
-    if (duzenlenenId) blokGuncelle(bakilanAnahtar(), duzenlenenId, bilgi, herHafta);
+    if (duzenlenenId) {
+        // Pencere açıkken başka sekme aynı bloğa dokunduysa SOR, karar
+        // verilene kadar yazma. Vazgeçilirse pencere açık kalır, yazılan durur.
+        tazele();
+        const simdiki = blokBul(bakilanAnahtar(), duzenlenenId);
+        if (!simdiki) {
+            if (!confirm("Bu blok sen düzenlerken başka sekmede silindi. " +
+                         "Yazdıkların yeni blok olarak eklensin mi?")) return;
+            blokEkle(bakilanAnahtar(), bilgi, herHafta);
+        } else {
+            if (blokOzu(simdiki) !== pencereIlkHali &&
+                !confirm("Bu blok sen düzenlerken başka sekmede değişti (" + simdiki.metin + ", " +
+                         simdiki.bas + "–" + simdiki.bit + "). Senin yazdıkların geçerli olsun mu?")) return;
+            blokGuncelle(bakilanAnahtar(), duzenlenenId, bilgi, herHafta);
+        }
+    }
     else blokEkle(bakilanAnahtar(), bilgi, herHafta);
     pencereKapat();
     ciz();
@@ -914,6 +954,7 @@ document.getElementById("mKopyala").onclick = () => {
 };
 
 document.getElementById("mSil").onclick = () => {
+    tazele();
     const b = blokBul(bakilanAnahtar(), duzenlenenId);
     if (b && b.tekrarli && !confirm("Bu blok her hafta tekrar ediyor. Tamamen silinsin mi?")) return;
     blokSil(bakilanAnahtar(), duzenlenenId);
@@ -1309,6 +1350,7 @@ sihirbazKaplama.onclick = (e) => { if (e.target === sihirbazKaplama) sihirbazKap
 // Hazır şablon düğmeleri
 for (const dugme of document.querySelectorAll(".sablon")) {
     dugme.onclick = () => {
+        tazele();
         const adlar = { okul: "Okul haftası", sinav: "Sınav haftası", is: "İş haftası", tatil: "Tatil haftası" };
         if (veri.tekrarlayan.length > 0 &&
             !confirm("Zaten 🔁 tekrarlayan bir programın var. Silinip yerine \"" +
@@ -1328,6 +1370,7 @@ document.getElementById("sOkulVar").onchange = (e) => {
 };
 
 document.getElementById("sOlustur").onclick = () => {
+    tazele();
     if (veri.tekrarlayan.length > 0 &&
         !confirm("Zaten 🔁 tekrarlayan bir programın var. Silinip yerine yenisi kurulsun mu?")) {
         return;
@@ -1647,7 +1690,11 @@ document.getElementById("karneBtn").onclick = karneIndir;
 // ---------- ⚙️ Ayarlar ----------
 const ayarlarKaplama = document.getElementById("ayarlarKaplama");
 
+let ayarAcilis = {};   // pencere açıldığı andaki ayarlar
+
 document.getElementById("ayarlarBtn").onclick = () => {
+    tazele();
+    ayarAcilis = Object.assign({}, veri.ayarlar);
     document.getElementById("aOdakDk").value = veri.ayarlar.odakDk;
     document.getElementById("aMolaDk").value = veri.ayarlar.molaDk;
     document.getElementById("aVarsayilanSure").value = veri.ayarlar.varsayilanSure;
@@ -1659,10 +1706,17 @@ document.getElementById("aKapat").onclick = () => ayarlarKaplama.classList.add("
 ayarlarKaplama.onclick = (e) => { if (e.target === ayarlarKaplama) ayarlarKaplama.classList.add("gizli"); };
 
 document.getElementById("aKaydet").onclick = () => {
-    ayarGuncelle("odakDk", Math.max(5, Math.min(120, sayiOku(document.getElementById("aOdakDk").value) || 25)));
-    ayarGuncelle("molaDk", Math.max(1, Math.min(60, sayiOku(document.getElementById("aMolaDk").value) || 5)));
-    ayarGuncelle("varsayilanSure", Number(document.getElementById("aVarsayilanSure").value) || 60);
-    ayarGuncelle("ses", document.getElementById("aSes").checked);
+    const yeni = {
+        odakDk: Math.max(5, Math.min(120, sayiOku(document.getElementById("aOdakDk").value) || 25)),
+        molaDk: Math.max(1, Math.min(60, sayiOku(document.getElementById("aMolaDk").value) || 5)),
+        varsayilanSure: Number(document.getElementById("aVarsayilanSure").value) || 60,
+        ses: document.getElementById("aSes").checked
+    };
+    // Yalnız BURADA değiştirilen ayar yazılır: pencere açıkken başka sekmede
+    // değişen bir ayar, dokunulmamış eski değerle geri alınmasın.
+    for (const ad in yeni) {
+        if (yeni[ad] !== ayarAcilis[ad]) ayarGuncelle(ad, yeni[ad]);
+    }
     ayarlarKaplama.classList.add("gizli");
     bildirimGoster("⚙️ Ayarlar kaydedildi.");
     ciz();
@@ -1800,6 +1854,7 @@ document.getElementById("ornekBtn").onclick = () => {
 
 // ---------- Ana çizim ----------
 function ciz() {
+    cizimBorcu = false;
     ustBariCiz();
     filtreCiz();
     asistanCiz();
@@ -1822,6 +1877,36 @@ function ciz() {
         bildirimGoster("🎉 Bugünün TÜM bloklarını bitirdin! Muhteşemsin!");
     }
 }
+
+// ---------- İki sekme: başka sekmede değişen plan burada da görünsün ----------
+// Veriyi birleştiren cekirdek.js (tazele / kaydet), burası EKRANI günceller.
+// Çizim bir adım ertelenir: tazele() bir düğmenin işlevi içinden de çağrılıyor,
+// ekran o işlevin ortasında yeniden kurulursa tıklanan öğe yok olur.
+let cizimBorcu = false;
+
+function cizimBorcunuOde() {
+    if (!cizimBorcu || surukleme) return;   // sürüklenen blok yok edilmez, bırakınca çizilir
+    const odaktaki = document.activeElement && document.activeElement.closest
+        ? document.activeElement.closest(".blok") : null;
+    const id = odaktaki ? odaktaki.dataset.id : null;
+    ciz();
+    if (id) blogaOdaklan(id);
+}
+
+tazelendi = () => { cizimBorcu = true; setTimeout(cizimBorcunuOde, 0); };
+
+cakismaUyarisi = () => bildirimGoster(yazilamayanVar
+    ? "⚠️ Plan başka sekmede değişti ve bu sekmedekiler kaydedilemiyor. Ayarlardan 💾 Yedek al."
+    : "🔄 Plan başka sekmede değişmişti, ekran tazelendi. Son işlemini tekrarla.");
+
+window.addEventListener("storage", (e) => {
+    if (e.key === null || e.key === KAYIT_ADI) tazele();   // null: depo topluca temizlendi
+});
+// Arka planda dondurulan ya da geri tuşuyla dönülen sekmeye storage olayı
+// gelmeyebilir; öne gelince ayrıca bakılır.
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tazele(); });
+window.addEventListener("pageshow", () => tazele());
+window.addEventListener("focus", () => tazele());
 
 // Şimdi çizgisi her dakika yerini güncellesin
 setInterval(() => {

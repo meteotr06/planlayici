@@ -65,7 +65,7 @@ document.write('<scr'+'ipt src="cekirdek.js?t=' + Date.now() + '"><\/scr'+'ipt>'
 </script>
 
 <script>
-window.addEventListener("load", function () {
+window.addEventListener("load", async function () {
   /* KILIT EN BASTA -- yarim kalmis bir duzeltmenin tamamlanmasi.
 
      Dun gece (02.09.2026) bu sayfaya kilit koydum ama YANLIS YERE:
@@ -231,6 +231,241 @@ window.addEventListener("load", function () {
 
     const lgs = denemeEkle("D", "2026-09-01", "LGS", "60", "30", "10");
     ol("LGS 100 soru uyarıyor (LGS 90'dır)", !!(lgs && lgs.uyari));
+  }
+
+  /* ── 6) İKİ SEKME (24.11.2026) ───────────────────────────────────
+     Ölçüldü (iki gerçek sekme): ikinci sekmede eklenen görev, birinci
+     sekmede başka bir görev eklenince UYARISIZ kayboluyordu; ikinci
+     sekmede silinen plan birinci sekmede tek tıkla geri geliyordu.
+
+     "İkinci sekme" burada aynı kaynaktan bir iframe: kendi belleği,
+     kendi `veri`si olan GERÇEK bir belge; aynı depoyu paylaşır ve
+     storage olayını gerçekten alır. Taklit depo kullanılmıyor.
+
+     Bütün bölüm try içinde: yarıda kalırsa özet "yükleniyor" diye
+     kalmaz, KALDI yazar. */
+  async function bekle(kosul, ms) {          // sabit süre değil, sonucu yokla
+    var son = Date.now() + (ms || 6000);
+    while (Date.now() < son) {
+      try { if (kosul()) return true; } catch (e) {}
+      await new Promise(function (r) { setTimeout(r, 50); });
+    }
+    return false;
+  }
+  async function cerceve(html) {
+    var f = document.createElement("iframe");
+    f.style.cssText = "width:1200px;height:700px;position:absolute;left:-5000px";
+    f.srcdoc = html;
+    document.body.appendChild(f);
+    await new Promise(function (r) { f.onload = r; });
+    return f;
+  }
+  var taz = typeof tazele === "function" ? tazele : function () { return false; };
+  var damgaT = Date.now();
+  try {
+    var f2 = await cerceve('<meta charset="utf-8"><scr' + 'ipt src="cekirdek.js?t=' + damgaT + '"></scr' + 'ipt>');
+    var B = f2.contentWindow;
+    var diskMetin = function () { return localStorage.getItem(KAYIT_ADI) || ""; };
+    var diskte = function (m) { return diskMetin().indexOf(m) >= 0; };
+    var bellek = function () { return JSON.stringify(veri); };
+    /* iki sekme de aynı kayıtla açılmış olsun */
+    function ikisiniAc() {
+      sinamaTemizle();
+      localStorage.setItem(KAYIT_ADI, JSON.stringify({
+        surum: 2, tekrarlayan: [], haftalar: {}, sonCheckin: tarihAnahtari(new Date()) }));
+      yukle(); B.yukle();
+      blokEkle(bu, { gun: 0, metin: "ORTAK", bas: "09:00", bit: "10:00" }, false);
+      yukle(); B.yukle();
+    }
+    var bilgi = function (m) { return { gun: 1, metin: m, bas: "16:00", bit: "17:00" }; };
+
+    ikisiniAc();
+    ol("ön koşul: ikinci sekme ayrı bellek, aynı depo",
+       B.eval("veri") !== veri && JSON.stringify(B.eval("veri")).indexOf("ORTAK") >= 0);
+
+    B.blokEkle(bu, bilgi("IKINCI"), false);
+    blokEkle(bu, bilgi("BIRINCI"), false);
+    ol("ikinci sekmede eklenen görev, birinci sekmede ekleme yapınca KAYBOLMUYOR",
+       diskte("ORTAK") && diskte("IKINCI") && diskte("BIRINCI"));
+    ol("birinci sekmenin belleği de ikinci sekmenin görevini görüyor", bellek().indexOf("IKINCI") >= 0);
+    B.blokEkle(bu, bilgi("UCUNCU"), true);
+    ol("ters yön: ikinci sekme de birincinin görevini koruyor",
+       diskte("BIRINCI") && diskte("IKINCI") && diskte("UCUNCU"));
+
+    ikisiniAc();
+    B.tumVeriyiSil();
+    checkinKaydet();
+    ol("öteki sekmede silinen plan tek tıkla GERİ GELMİYOR", !diskte("ORTAK"), diskMetin().slice(0, 60));
+
+    ikisiniAc();
+    B.soruEkle("matematik", 10);
+    soruEkle("matematik", 5);
+    ol("iki sekmede sayılan sorular toplanıyor (10 + 5 = 15)",
+       JSON.parse(diskMetin()).sorular[tarihAnahtari(new Date())].matematik === 15,
+       String(JSON.parse(diskMetin()).sorular[tarihAnahtari(new Date())].matematik));
+
+    ikisiniAc();
+    B.odakEkle(25); odakEkle(30);
+    ol("iki sekmedeki odak dakikaları toplanıyor (25 + 30 = 55)",
+       JSON.parse(diskMetin()).gunlukIz[tarihAnahtari(new Date())].odakDk === 55);
+
+    ikisiniAc();
+    B.ayarGuncelle("odakDk", 50);
+    ayarGuncelle("ses", false);
+    var ay = JSON.parse(diskMetin()).ayarlar;
+    ol("bir sekmenin ayarı ötekinin ayarını geri almıyor", ay.odakDk === 50 && ay.ses === false, JSON.stringify(ay));
+
+    ikisiniAc();
+    var oid = veri.haftalar[bu].bloklar[0].id;
+    B.blokSil(bu, oid);
+    blokIsaretle(bu, oid);
+    var dd = JSON.parse(diskMetin());
+    ol("öteki sekmede silinen blok işaretlenince sahipsiz işaret ve puan yazılmıyor",
+       (dd.haftalar[bu].tamamlananTekrar || []).indexOf(oid) < 0 &&
+       !((dd.gunlukIz[tarihAnahtari(new Date())] || {}).tamamlanan > 0));
+    ol("öteki sekmede silinen blok güncellenince false döner ve dirilmez",
+       blokGuncelle(bu, oid, bilgi("HORTLAK"), false) === false && !diskte("HORTLAK"));
+
+    /* son kapı: tazele unutulsa bile ezme yok, uyarı var */
+    ikisiniAc();
+    var uyari = 0; cakismaUyarisi = function () { uyari++; };
+    B.blokEkle(bu, bilgi("IKINCI"), false);
+    haftaKaydi(bu).bloklar.push({ id: "x1", gun: 2, bas: "08:00", bit: "09:00", metin: "TAZELENMEDEN" });
+    var sonuc = kaydet();
+    ol("son kapı: tazelenmeden kaydet() ezmiyor, false dönüyor, bir kez uyarıyor",
+       sonuc === false && diskte("IKINCI") && !diskte("TAZELENMEDEN") && uyari === 1,
+       "döndü=" + sonuc + " uyarı=" + uyari);
+    blokEkle(bu, bilgi("SONRAKI"), false);
+    ol("son kapıdan sonra sekme kilitlenmiyor, yazmaya devam ediyor", diskte("SONRAKI") && diskte("IKINCI"));
+    cakismaUyarisi = null;
+
+    ikisiniAc();
+    var gecenYazi = 0;
+    for (var y = 0; y < 50; y++) { blokEkle(bu, bilgi("tek" + y), false); if (diskte('"tek' + y + '"')) gecenYazi++; }
+    ol("tek sekme: 50 yazının 50 si geçiyor", gecenYazi === 50, String(gecenYazi));
+
+    /* tazeleme diske YAZMAZ (iki sekme birbirine yazıyla cevap vermesin) */
+    ikisiniAc();
+    var eskiBicim = JSON.stringify({ surum: 2, haftalar: {}, tekrarlayan: [
+      { id: Date.now().toString(36) + "abcde", gun: 0, bas: "08:00", bit: "09:00", metin: "ESKIBICIM", kategori: "genel" }] });
+    localStorage.setItem(KAYIT_ADI, eskiBicim);
+    var tz = taz();
+    ol("tazeleme eski biçimli kaydı okuyor ama diske yazmıyor",
+       tz === true && bellek().indexOf("ESKIBICIM") >= 0 && diskMetin() === eskiBicim &&
+       typeof veri.tekrarlayan[0].baslangic === "string");
+
+    ikisiniAc();
+    localStorage.setItem(KAYIT_ADI, "{bozuk");
+    var bozukT = taz(), bozukK = kaydet();
+    ol("bozuk kayıt: bellek durur, disk ezilmez",
+       bozukT === false && bozukK === false && bellek().indexOf("ORTAK") >= 0 && diskMetin() === "{bozuk");
+
+    /* depo okunamıyorsa plan BOŞALMAZ ("okunamadı" ile "kayıt yok" ayrı) */
+    ikisiniAc();
+    var gercekOku = Storage.prototype.getItem;
+    Storage.prototype.getItem = function () { throw new Error("SecurityError"); };
+    try { taz(); } finally { Storage.prototype.getItem = gercekOku; }
+    depoCalisiyor = true;
+    ol("depo okunamayınca bellekteki plan boşalmıyor", bellek().indexOf("ORTAK") >= 0);
+
+    /* kota doldu: kaydedilemeyen iş atılmaz, öteki sekmenin kaydı da ezilmez */
+    ikisiniAc();
+    var gercekYaz = Storage.prototype.setItem;
+    Storage.prototype.setItem = function () { throw new Error("QuotaExceededError"); };
+    try { blokEkle(bu, bilgi("KOTADA"), false); } finally { Storage.prototype.setItem = gercekYaz; }
+    B.blokEkle(bu, bilgi("IKINCI"), false);
+    taz(); kaydet();
+    ol("kota doluyken yazılamayan iş bellekte duruyor, öteki sekmenin kaydı ezilmiyor",
+       bellek().indexOf("KOTADA") >= 0 && diskte("IKINCI") && !diskte("KOTADA"));
+    depoCalisiyor = true; yazilamayanVar = false;
+
+    /* yedek yükleme: bilerek üstüne yazar, öteki sekme onu okur, ekran alanları tam */
+    ikisiniAc();
+    B.blokEkle(bu, bilgi("IKINCI"), false);
+    var ic = iceAktar(JSON.stringify({ surum: 2, haftalar: {}, tekrarlayan: [] }));
+    ol("yedek yükleme üstüne yazıyor ve eksik alanları tamamlıyor",
+       ic === true && !diskte("IKINCI") && !!veri.gunlukIz && !!veri.sorular && !!veri.ayarlar && Array.isArray(veri.kaynaklar));
+    B.soruEkle("fizik", 1);
+    ol("yedekten sonra öteki sekme eski planı geri yazmıyor", !diskte("IKINCI") && !diskte("ORTAK") && diskte("fizik"));
+
+    /* nöbetçi: kaydet() çağıran her işlevin İLK satırı tazele() */
+    var kaynak = (await (await fetch("cekirdek.js?t=" + damgaT, { cache: "no-store" })).text()).replace(/\r/g, "");
+    var eksik = [], bakilan = 0, kalip = /^function (\w+)\([^)\n]*\) \{\n([\s\S]*?)^\}/gm, e1;
+    while ((e1 = kalip.exec(kaynak))) {
+      var kod = e1[2].replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+      if (["kaydet", "yukle"].indexOf(e1[1]) >= 0 || kod.indexOf("kaydet()") < 0) continue;
+      bakilan++;
+      if (kod.trim().indexOf("tazele();") !== 0) eksik.push(e1[1]);
+    }
+    ol("kaydet() çağıran her işlev önce tazele() diyor", bakilan >= 25 && eksik.length === 0,
+       bakilan + " işlev, eksik: " + (eksik.join(", ") || "yok"));
+
+    /* ── gerçek ekran: index.html ikinci sekme olarak açılır ──
+       Servis işçisi ve ortak modüller çıkarılır (sınama adresine kurulmasın),
+       damga kırılır (önbellekteki eski kod ölçülmesin). */
+    ikisiniAc();
+    var sayfa = (await (await fetch("index.html?t=" + damgaT, { cache: "no-store" })).text())
+      .replace(/<script src="(guncelle|kurulum)\.js[^>]*><\/script>/g, "")
+      .replace(/navigator\.serviceWorker\.register\([^)]*\)/g, "0")
+      .replace(/\?v=\d+/g, "?t=" + damgaT);
+    var f3 = await cerceve(sayfa), E = f3.contentWindow, ed = E.document;
+    var ekranda = function (m) { return ed.getElementById("takvimIc").textContent.indexOf(m) >= 0; };
+    ol("ön koşul: ikinci sekmenin EKRANI açıldı", await bekle(function () { return ekranda("ORTAK"); }));
+
+    blokEkle(bu, bilgi("DISARIDAN"), false);
+    ol("başka sekmede eklenen görev açık ekranda kendiliğinden görünüyor",
+       await bekle(function () { return ekranda("DISARIDAN"); }));
+
+    ed.getElementById("hizliGiris").value = "cuma 18-19 EKRANDAN";
+    ed.getElementById("hizliEkleBtn").click();
+    ol("ekrandan eklenen görev ötekileri silmiyor", diskte("EKRANDAN") && diskte("DISARIDAN") && diskte("ORTAK"));
+
+    taz();
+    var did = veri.haftalar[bu].bloklar.filter(function (b) { return b.metin === "DISARIDAN"; })[0].id;
+    var soru = [], cevap = false;
+    E.confirm = function (m) { soru.push(m); return cevap; };
+    E.eval("pencereAc(" + JSON.stringify(did) + ")");
+    ed.getElementById("mBaslik").value = "PENCEREDEN";
+    ed.getElementById("mTekrar").checked = false;
+    blokGuncelle(bu, did, { gun: 3, bas: "20:00", bit: "21:00", metin: "DISARIDAN2" }, false);
+    ed.getElementById("mKaydet").click();
+    ol("pencere açıkken aynı blok başka sekmede değişirse SORUYOR, hayır denince yazmıyor",
+       soru.length === 1 && diskte("DISARIDAN2") && !diskte("PENCEREDEN"), "soru=" + soru.length);
+    ol("hayır denince pencere açık ve yazılan duruyor",
+       !ed.getElementById("kaplama").classList.contains("gizli") && ed.getElementById("mBaslik").value === "PENCEREDEN");
+    cevap = true;
+    ed.getElementById("mKaydet").click();
+    ol("evet denince yazıyor", diskte("PENCEREDEN") && !diskte("DISARIDAN2"));
+
+    soru = [];
+    E.eval("pencereAc(" + JSON.stringify(did) + ")");
+    ed.getElementById("mBaslik").value = "SADECE METIN";
+    taz(); blokIsaretle(bu, did);
+    ed.getElementById("mKaydet").click();
+    ol("başka sekmede yalnız tik atılmışsa sormuyor, tik korunuyor",
+       soru.length === 0 && diskte("SADECE METIN") && (taz(), blokTamamMi(bu, did)) === true, "soru=" + soru.length);
+
+    soru = [];
+    E.eval("pencereAc(" + JSON.stringify(did) + ")");
+    ed.getElementById("mBaslik").value = "SILINENE YAZILAN";
+    taz(); blokSil(bu, did);
+    ed.getElementById("mKaydet").click();
+    ol("düzenlenen blok başka sekmede silinmişse soruyor ve yazılan kaybolmuyor",
+       soru.length === 1 && diskte("SILINENE YAZILAN"), "soru=" + soru.length);
+
+    ed.getElementById("ayarlarBtn").click();
+    taz(); ayarGuncelle("odakDk", 45);
+    ed.getElementById("aMolaDk").value = "9";
+    ed.getElementById("aKaydet").click();
+    var ay2 = JSON.parse(diskMetin()).ayarlar;
+    ol("ayar penceresi dokunulmayan ayarı geri almıyor", ay2.odakDk === 45 && ay2.molaDk === 9, JSON.stringify(ay2));
+
+    tumVeriyiSil();
+    ol("başka sekmede her şey silinince açık ekran da boşalıyor",
+       await bekle(function () { return !ekranda("ORTAK") && !ekranda("EKRANDAN"); }));
+    f2.remove(); f3.remove();
+  } catch (hataIki) {
+    ol("iki sekme bölümü sonuna kadar koştu", false, String(hataIki && hataIki.stack || hataIki).slice(0, 300));
   }
 
   // ── Sonuç ───────────────────────────────────────────────────────────

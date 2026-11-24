@@ -10,24 +10,27 @@ const KAYIT_ADI = "haftalikPlanVerisi";
 //   bas/bit: "09:30" gibi saat metni (esnek görevlerde null)
 // haftalar: her haftanın kendine özel kayıtları
 //   { "2026-W32": { bloklar: [...aynı alanlar + tamam], tamamlananTekrar: [id, id...] } }
-let veri = {
-    surum: 2,
-    tekrarlayan: [],
-    haftalar: {},
-    hedefler: [],  // sınav / teslim tarihi geri sayımları [{id, ad, tarih "2026-08-20"}]
-    gunlukIz: {},  // gün bazlı başarı izi { "2026-08-08": { tamamlanan: 3, odakDk: 50, seans: 2, skorToplam: 180 } }
-    sorular: {},   // çözülen soru sayıları { "2026-08-08": { "matematik": 50 } }
-    denemeler: [], // deneme sınavları [{id, ad, tarih, tur, dogru, yanlis, bos, net}]
-    konular: [],   // konu takip listesi [{id, ders, ad, durum 0=görmedim 1=tekrar 2=bitti}]
-    hedefNet: null,// deneme grafiğindeki hedef çizgisi
-    soruDersler: [],// soru sayacındaki kalıcı ders adları
-    sonCheckin: null,// günlük karşılama en son hangi gün yapıldı ("2026-08-08")
-    aliskanliklar: [], // günlük alışkanlıklar [{id, ad}]
-    aliskanlikIz: {},  // hangi gün hangileri yapıldı { "2026-08-08": ["id1", "id2"] }
-    ayarlar: { odakDk: 25, molaDk: 5, varsayilanSure: 60, ses: true },
-    soruHedefleri: {},// ders başına günlük soru hedefi { "matematik": 50 }
-    kaynaklar: []     // kitap / soru bankası takibi [{id, ad, ders, toplam, yapilan}]
-};
+function bosVeri() {
+    return {
+        surum: 2,
+        tekrarlayan: [],
+        haftalar: {},
+        hedefler: [],  // sınav / teslim tarihi geri sayımları [{id, ad, tarih "2026-08-20"}]
+        gunlukIz: {},  // gün bazlı başarı izi { "2026-08-08": { tamamlanan: 3, odakDk: 50, seans: 2, skorToplam: 180 } }
+        sorular: {},   // çözülen soru sayıları { "2026-08-08": { "matematik": 50 } }
+        denemeler: [], // deneme sınavları [{id, ad, tarih, tur, dogru, yanlis, bos, net}]
+        konular: [],   // konu takip listesi [{id, ders, ad, durum 0=görmedim 1=tekrar 2=bitti}]
+        hedefNet: null,// deneme grafiğindeki hedef çizgisi
+        soruDersler: [],// soru sayacındaki kalıcı ders adları
+        sonCheckin: null,// günlük karşılama en son hangi gün yapıldı ("2026-08-08")
+        aliskanliklar: [], // günlük alışkanlıklar [{id, ad}]
+        aliskanlikIz: {},  // hangi gün hangileri yapıldı { "2026-08-08": ["id1", "id2"] }
+        ayarlar: { odakDk: 25, molaDk: 5, varsayilanSure: 60, ses: true },
+        soruHedefleri: {},// ders başına günlük soru hedefi { "matematik": 50 }
+        kaynaklar: []     // kitap / soru bankası takibi [{id, ad, ders, toplam, yapilan}]
+    };
+}
+let veri = bosVeri();
 
 // ---------- Depolama (korumalı) ----------
 // KORUMASIZ localStorage = BOMBOŞ SAYFA.
@@ -72,14 +75,89 @@ function depoSil(anahtar) {
 }
 
 // ---------- Kaydet / Yükle ----------
+// İKİ SEKME (24.11.2026).
+// Ölçüldü (127.0.0.1:8611, iki gerçek sekme): ikinci sekmede bir görev
+// eklendi, birinci sekmede başka bir görev eklenince diskte YALNIZ birinci
+// kaldı, hiçbir uyarı çıkmadı. Daha kötüsü: ikinci sekmede "tüm veriyi sil"
+// dendi, birinci sekmede tek tık silinen planı GERİ GETİRDİ. Kurulu
+// uygulama (PWA) ile tarayıcı sekmesi de aynı depoyu paylaşır.
+//
+// Sebep: her sekme planı bellekte tutuyor, yazarken diskte ne olduğuna
+// bakmıyordu; son yazan kazanıyordu.
+//
+// ÇARE: bu uygulamada bellekte bekleyen emek YOKTUR, her işlem anında
+// diske yazılır. O yüzden bayat sekmeyi kilitlemek gerekmez; her işlem
+// önce diske bakar, değişmişse planı yeniden okur, kendi değişikliğini
+// onun üstüne koyar. İki sekmenin işi birleşir.
+//   tazele()  her değiştiren işlevin İLK satırıdır (sınaması var)
+//   kaydet()  son kapı: tazele unutulmuşsa EZMEZ, uyarır
+// Ekranı tazelemek arayuz.js işidir (storage olayı orada dinlenir).
+//
+// SINIR: bu kapıyı tanımayan eski sürümlü açık bir sekme hâlâ ezebilir.
+// İki tarayıcı ya da iki cihaz ayrı depodur, burası onları görmez.
+let sonBilinen = null;        // diskte en son gördüğümüz metin (null: kayıt yok)
+let yazilamayanVar = false;   // son yazma başarısız: bellekte diskte olmayan iş var
+let tazelendi = null;         // arayuz.js dolduruyor: ekranı yeniden çizsin
+let cakismaUyarisi = null;    // arayuz.js dolduruyor: kullanıcıya söylesin
+
+// depoOku "kayıt yok" ile "okunamadı" hâlini ayırmıyor (ikisi de null).
+// Burada ayırmak ŞART: okunamadı diye planı boşaltmak veri kaybı olurdu.
+function hamOku() {
+    try { return { okundu: true, ham: localStorage.getItem(KAYIT_ADI) }; }
+    catch (e) { depoBozuldu(); return { okundu: false, ham: null }; }
+}
+
+// Diskteki kayıt başka sekmede değiştiyse planı yeniden okur.
+// DİSKE YAZMAZ: iki sekme birbirinin yazısına yazıyla cevap verirse
+// araya giren üçüncü yazı kaybolur. Göçürme sonraki kaydet ile gider.
+function tazele() {
+    const d = hamOku();
+    if (!d.okundu || d.ham === sonBilinen) return false;
+    if (yazilamayanVar) return false;   // bellekteki tek kopyayı atma; diski kaydet() korur
+    const onceki = veri;
+    try {
+        // Kayıt silinmişse (öteki sekmede "tüm veriyi sil") burası da boşalır:
+        // silinen plan geri GELMEZ.
+        veri = d.ham === null ? bosVeri() : JSON.parse(d.ham);
+        alanlariTamamla();
+        eskiVeriyiTasi();
+        baslangiclariTamamla();
+    } catch (e) {
+        veri = onceki;                  // bozuk kayıt: ne belleği ne diski ez
+        return false;
+    }
+    sonBilinen = d.ham;
+    if (typeof tazelendi === "function") tazelendi();
+    return true;
+}
+
 function kaydet() {
-    return depoYaz(KAYIT_ADI, JSON.stringify(veri));
+    const d = hamOku();
+    if (d.okundu && d.ham !== sonBilinen) {
+        // Son kapı: diskte bizim görmediğimiz bir kayıt var, üstüne yazılmaz.
+        tazele();
+        if (typeof cakismaUyarisi === "function") cakismaUyarisi();
+        return false;
+    }
+    const metin = JSON.stringify(veri);
+    if (!depoYaz(KAYIT_ADI, metin)) { yazilamayanVar = true; return false; }
+    sonBilinen = metin;
+    yazilamayanVar = false;
+    return true;
 }
 
 function yukle() {
-    const ham = depoOku(KAYIT_ADI);
-    if (!ham) return;
-    veri = JSON.parse(ham);
+    const d = hamOku();
+    sonBilinen = d.ham;
+    if (!d.ham) return;
+    veri = JSON.parse(d.ham);
+    alanlariTamamla();
+    const tasindi = eskiVeriyiTasi();
+    const gocenVar = baslangiclariTamamla();
+    if (tasindi || gocenVar) kaydet();
+}
+
+function alanlariTamamla() {
     veri.hedefler = veri.hedefler || [];
     veri.gunlukIz = veri.gunlukIz || {};
     veri.sorular = veri.sorular || {};
@@ -90,30 +168,32 @@ function yukle() {
     if (veri.sonCheckin === undefined) veri.sonCheckin = null;
     veri.aliskanliklar = veri.aliskanliklar || [];
     veri.aliskanlikIz = veri.aliskanlikIz || {};
-    veri.ayarlar = Object.assign({ odakDk: 25, molaDk: 5, varsayilanSure: 60, ses: true }, veri.ayarlar || {});
+    veri.ayarlar = Object.assign(bosVeri().ayarlar, veri.ayarlar || {});
     veri.soruHedefleri = veri.soruHedefleri || {};
     veri.kaynaklar = veri.kaynaklar || [];
-    eskiVeriyiTasi();
+}
 
-    // BU GOCURME SURUMDEN BAGIMSIZ CALISIR.
-    // Ilk yazdigimda `eskiVeriyiTasi()` icine koymustum; orasi
-    // `if (veri.surum >= 2) return;` ile korunuyor, yani duzeltme tam da
-    // duzeltilmesi gereken kullaniciya -- verisi zaten surum 2 olana --
-    // HIC ulasmiyordu. Yalnizca sifirdan baslayanlar duzelirdi.
-    // Baslangic haftasi olmayan tekrarlayan isin gercek tarihi id'sinde
-    // yaziyor. Cozulemezse null kalir: "her zaman gecerli", yani eski
-    // davranis -- kullanicinin daha once gordugu sayilari ters yonde de
-    // sessizce degistirmeyiz.
+// BU GOCURME SURUMDEN BAGIMSIZ CALISIR.
+// Ilk yazdigimda `eskiVeriyiTasi()` icine koymustum; orasi
+// `if (veri.surum >= 2) return;` ile korunuyor, yani duzeltme tam da
+// duzeltilmesi gereken kullaniciya -- verisi zaten surum 2 olana --
+// HIC ulasmiyordu. Yalnizca sifirdan baslayanlar duzelirdi.
+// Baslangic haftasi olmayan tekrarlayan isin gercek tarihi id icinde
+// yaziyor. Cozulemezse null kalir: "her zaman gecerli", yani eski
+// davranis -- kullanicinin daha once gordugu sayilari ters yonde de
+// sessizce degistirmeyiz.
+function baslangiclariTamamla() {
     let gocenVar = false;
     for (const b of (veri.tekrarlayan || [])) {
         if (b.baslangic === undefined) { b.baslangic = idHaftasi(b.id); gocenVar = true; }
     }
-    if (gocenVar) kaydet();
+    return gocenVar;
 }
 
 // Eski (saatsiz görev) sürümden kalan veri varsa yeni biçime çevirir.
+// Yalnız bellekte çevirir; diske yazmak çağıranın işi. Çevirdiyse true.
 function eskiVeriyiTasi() {
-    if (veri.surum >= 2) return;
+    if (veri.surum >= 2) return false;
     const GUN_KISA = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
     for (const anahtar in veri.haftalar) {
         const h = veri.haftalar[anahtar];
@@ -133,7 +213,7 @@ function eskiVeriyiTasi() {
                  metin: g.metin + ek, kategori: g.kategori || "genel" };
     });
     veri.surum = 2;
-    kaydet();
+    return true;
 }
 
 // ---------- Tarih / Hafta hesapları ----------
@@ -196,6 +276,7 @@ function idHaftasi(id) {
 }
 
 function blokEkle(anahtar, bilgi, herHafta) {
+    tazele();
     const metin = (bilgi.metin || "").trim();
     if (!metin) return null;
     const blok = {
@@ -226,6 +307,7 @@ function blokEkle(anahtar, bilgi, herHafta) {
 }
 
 function blokSil(anahtar, id) {
+    tazele();
     const hafta = haftaKaydi(anahtar);
     hafta.bloklar = hafta.bloklar.filter(b => b.id !== id);
     veri.tekrarlayan = veri.tekrarlayan.filter(b => b.id !== id);
@@ -235,9 +317,10 @@ function blokSil(anahtar, id) {
 
 // Var olan bloğu günceller. herHafta değişirse bloğu doğru listeye taşır.
 function blokGuncelle(anahtar, id, bilgi, herHafta) {
+    tazele();
     const hafta = haftaKaydi(anahtar);
     let eski = veri.tekrarlayan.find(b => b.id === id) || hafta.bloklar.find(b => b.id === id);
-    if (!eski) return;
+    if (!eski) return false;   // başka sekmede silinmiş olabilir: çağıran söylesin
     const tamamdi = blokTamamMi(anahtar, id);
     // Eski kaydı iki listeden de çıkar
     veri.tekrarlayan = veri.tekrarlayan.filter(b => b.id !== id);
@@ -263,7 +346,7 @@ function blokGuncelle(anahtar, id, bilgi, herHafta) {
         yeni.tamam = tamamdi;
         hafta.bloklar.push(yeni);
     }
-    kaydet();
+    return kaydet();
 }
 
 function blokTamamMi(anahtar, id) {
@@ -274,6 +357,7 @@ function blokTamamMi(anahtar, id) {
 }
 
 function blokIsaretle(anahtar, id) {
+    tazele();
     const hafta = haftaKaydi(anahtar);
     let tamamlandiMi;
     const normal = hafta.bloklar.find(b => b.id === id);
@@ -281,6 +365,8 @@ function blokIsaretle(anahtar, id) {
         normal.tamam = !normal.tamam;
         tamamlandiMi = normal.tamam;
     } else {
+        // Başka sekmede silinmiş blok: sahipsiz işaret ve puan yazma.
+        if (!veri.tekrarlayan.some(b => b.id === id)) return;
         // Tekrarlayan bloğun tamamlanması SADECE o haftaya işlenir,
         // böylece yeni haftada yine işaretsiz gelir.
         const yeri = hafta.tamamlananTekrar.indexOf(id);
@@ -307,6 +393,7 @@ function gunIzi(t) {
 
 // Odak (Pomodoro) dakikalarını bugünün izine ekler.
 function odakEkle(dk) {
+    tazele();
     if (dk <= 0) return;
     const iz = gunIzi(new Date());
     iz.odakDk = (iz.odakDk || 0) + dk;
@@ -331,6 +418,7 @@ function seriHesapla() {
 // ---------- 🔢 Soru sayacı ----------
 // Türk öğrenci kültürü: "bugün kaç soru çözdün?" Ders başına günlük sayaç.
 function soruEkle(ders, adet) {
+    tazele();
     ders = ders.trim().toLocaleLowerCase("tr");
     if (!ders) return;
     const k = tarihAnahtari(new Date());
@@ -345,6 +433,7 @@ function bugunSorular() {
 }
 
 function soruDersEkle(ad) {
+    tazele();
     ad = ad.trim().toLocaleLowerCase("tr");
     if (ad && !veri.soruDersler.includes(ad)) {
         veri.soruDersler.push(ad);
@@ -462,6 +551,7 @@ function sayiOku(girdi, tur) {
 const SINAV_SORU_SAYISI = { TYT: 120, AYT: 160, LGS: 90 };
 
 function denemeEkle(ad, tarih, tur, dogru, yanlis, bos) {
+    tazele();
     /* OKUNAMAYAN GIRDI SIFIR DEGILDIR.
        Onceki hali: `sayiOku(dogru) || 0`. Cozumleyici bozuk girdide
        DOGRU davranip null donuyordu; `|| 0` onu sifira ceviriyordu.
@@ -511,17 +601,20 @@ function denemeEkle(ad, tarih, tur, dogru, yanlis, bos) {
 }
 
 function denemeSil(id) {
+    tazele();
     veri.denemeler = veri.denemeler.filter(d => d.id !== id);
     kaydet();
 }
 
 function hedefNetAyarla(net) {
+    tazele();
     veri.hedefNet = net > 0 ? net : null;
     kaydet();
 }
 
 // ---------- 📚 Konu takip listesi ----------
 function konuEkle(ders, ad) {
+    tazele();
     ders = ders.trim(); ad = ad.trim();
     if (!ders || !ad) return;
     veri.konular.push({ id: benzersizId(), ders, ad, durum: 0 });
@@ -529,11 +622,13 @@ function konuEkle(ders, ad) {
 }
 
 function konuDurumIlerle(id) {
+    tazele();
     const k = veri.konular.find(x => x.id === id);
     if (k) { k.durum = (k.durum + 1) % 3; kaydet(); }
 }
 
 function konuSil(id) {
+    tazele();
     veri.konular = veri.konular.filter(k => k.id !== id);
     kaydet();
 }
@@ -590,6 +685,7 @@ function haftalikRekorlar() {
 // ---------- 🎯 Odak skoru ----------
 // Odak seansında sekme değiştirmek dikkat dağınıklığı sayılır; 100'den düşer.
 function odakSkorKaydet(skor) {
+    tazele();
     const iz = gunIzi(new Date());
     iz.seans = (iz.seans || 0) + 1;
     iz.skorToplam = (iz.skorToplam || 0) + skor;
@@ -604,6 +700,7 @@ function bugunOdakSkoru() {
 
 // ---------- ✅ Alışkanlık takibi ----------
 function aliskanlikEkle(ad) {
+    tazele();
     ad = ad.trim();
     if (!ad) return;
     veri.aliskanliklar.push({ id: benzersizId(), ad });
@@ -611,6 +708,7 @@ function aliskanlikEkle(ad) {
 }
 
 function aliskanlikSil(id) {
+    tazele();
     veri.aliskanliklar = veri.aliskanliklar.filter(a => a.id !== id);
     for (const g in veri.aliskanlikIz) {
         veri.aliskanlikIz[g] = veri.aliskanlikIz[g].filter(x => x !== id);
@@ -624,6 +722,7 @@ function aliskanlikYapildiMi(id, tarihK) {
 
 // Bugün için işaretle/kaldır
 function aliskanlikIsaretle(id) {
+    tazele();
     const k = tarihAnahtari(new Date());
     if (!veri.aliskanlikIz[k]) veri.aliskanlikIz[k] = [];
     const yeri = veri.aliskanlikIz[k].indexOf(id);
@@ -677,6 +776,7 @@ function checkinYapildiMi() {
 }
 
 function checkinKaydet() {
+    tazele();
     veri.sonCheckin = tarihAnahtari(new Date());
     kaydet();
 }
@@ -954,6 +1054,7 @@ function kategoriDagilimi(anahtar) {
 
 // ---------- Hedefler (sınav / teslim geri sayımı) ----------
 function hedefEkle(ad, tarih) {
+    tazele();
     ad = (ad || "").trim();
     if (!ad || !tarih) return;
     veri.hedefler.push({ id: benzersizId(), ad: ad, tarih: tarih });
@@ -962,6 +1063,7 @@ function hedefEkle(ad, tarih) {
 }
 
 function hedefSil(id) {
+    tazele();
     veri.hedefler = veri.hedefler.filter(h => h.id !== id);
     kaydet();
 }
@@ -999,6 +1101,7 @@ function disaAktar() {
 // hersey basarili olunca calisir, o yuzden diskteki kayit zaten
 // bozulmamis oluyor; geri almamiz gereken tek sey bellekteki durum.
 function iceAktar(metin) {
+    tazele();
     const onceki = veri;
     try {
         const aday = JSON.parse(metin);
@@ -1006,8 +1109,15 @@ function iceAktar(metin) {
             return false;
         }
         veri = aday;
-        veri.hedefler = veri.hedefler || [];
+        // Olculdu (24.11.2026): burada yalniz `hedefler` tamamlaniyordu.
+        // Alanlari eksik eski bir yedek yuklenince ekran cizimi
+        // "Cannot read properties of undefined" ile duruyordu.
+        alanlariTamamla();
         eskiVeriyiTasi();
+        // Kullanici "su anki tum veri degissin" diye onayladi: diskte ne
+        // varsa bilerek uzerine yazilir, oteki sekmeler bunu okur.
+        const d = hamOku();
+        if (d.okundu) sonBilinen = d.ham;
         kaydet();
         return true;
     } catch (e) {
@@ -1323,6 +1433,7 @@ function oneriUret(anahtar, bugunGun) {
 // Sihirbaz: cevaplara göre komple haftalık program kurar (hepsi 🔁 tekrarlayan).
 // cevaplar: {uyan, yat, okulVar, okulBas, okulBit, zayifDersler[], gunlukCalisma, sporGunleri[]}
 function sihirbazPlanUret(c) {
+    tazele();
     const ekle = (gun, basDk, bitDk, metin, kategori) => {
         if (bitDk <= basDk) return;
         veri.tekrarlayan.push({ id: benzersizId(), gun,
@@ -1358,12 +1469,14 @@ function sihirbazPlanUret(c) {
 }
 
 function tekrarlayanTemizle() {
+    tazele();
     veri.tekrarlayan = [];
     kaydet();
 }
 
 // ---------- 🎯 Soru hedefleri ----------
 function soruHedefAyarla(ders, adet) {
+    tazele();
     ders = ders.toLocaleLowerCase("tr");
     if (adet > 0) veri.soruHedefleri[ders] = adet;
     else delete veri.soruHedefleri[ders];
@@ -1373,6 +1486,7 @@ function soruHedefAyarla(ders, adet) {
 // ---------- 📖 Kaynak takibi ----------
 // Soru bankası / kitap ilerlemesi: "Karekök Matematik 120/340"
 function kaynakEkle(ad, ders, toplam) {
+    tazele();
     ad = (ad || "").trim();
     // Number() KULLANMIYORUZ. Alan type="text" oldugu icin metin ham geliyor
     // ve Number("1.500") 1,5 verir: "1.500 soruluk kitap" 1,5 soru olarak
@@ -1387,6 +1501,7 @@ function kaynakEkle(ad, ders, toplam) {
 
 // adet: pozitif = ilerledi, negatif = geri al. Bitti mi bilgisini döndürür.
 function kaynakIlerle(id, adet) {
+    tazele();
     const k = veri.kaynaklar.find(x => x.id === id);
     if (!k) return false;
     const onceBitmisti = k.yapilan >= k.toplam;
@@ -1396,6 +1511,7 @@ function kaynakIlerle(id, adet) {
 }
 
 function kaynakSil(id) {
+    tazele();
     veri.kaynaklar = veri.kaynaklar.filter(k => k.id !== id);
     kaydet();
 }
@@ -1479,13 +1595,18 @@ function icgoruUret() {
 
 // ---------- ⚙️ Ayarlar ----------
 function ayarGuncelle(ad, deger) {
+    tazele();
     veri.ayarlar[ad] = deger;
     kaydet();
 }
 
 // Her şeyi siler — sadece Ayarlar'daki çift onaylı düğmeden çağrılır!
+// Bellek de boşaltılır: sayfa yenilenene kadar araya giren bir kaydet
+// (odak sayacı gibi) silinen planı geri yazmasın.
 function tumVeriyiSil() {
     depoSil(KAYIT_ADI);
+    veri = bosVeri();
+    sonBilinen = hamOku().ham;
 }
 
 // Hiç kayıt var mı? (örnek program önerisi için)
@@ -1499,6 +1620,7 @@ function tamamenBosMu() {
 
 // Hazır örnek planlar (hepsi 🔁 tekrarlayan): "okul", "sinav", "tatil"
 function sablonYukle(tur) {
+    tazele();
     const ekle = (gun, bas, bit, metin, kategori) =>
         veri.tekrarlayan.push({ id: benzersizId(), gun, bas, bit, metin, kategori });
 
