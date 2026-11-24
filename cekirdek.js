@@ -7,7 +7,7 @@
 // hiç yazmaz, o yüzden açık kalmış eski bir sekme yeni planı EZEMEZ.
 const KAYIT_ADI = "haftalikPlanVerisi.v31";
 const ESKI_KAYIT_ADI = "haftalikPlanVerisi";
-const GECIS_ADI = "haftalikPlanGecis";   // {zaman, eski: iz, alinan: [id], silindi}
+const GECIS_ADI = "haftalikPlanGecis";   // {eski: iz, bilinen: [kimlik], alinan, alinamayan, silindi}
 const DAMGA_ADI = "haftalikPlanDamga";   // en son yazan sürümün numarası
 
 // Bu sekmenin sürümü: index.html içindeki "cekirdek.js?v=NN". Elle ikinci bir
@@ -116,9 +116,10 @@ function depoSil(anahtar) {
 //   - ilk açılışta eski anahtardaki plan olduğu gibi yeni anahtara alınır
 //     (eski anahtar silinmez, geçiş anındaki kopya olarak durur)
 //   - v30 sekmesi eski anahtara yazmaya devam eder, yeni plana dokunamaz
-//   - oraya SONRADAN eklenen işler (kimliği geçişten yeni olanlar) buraya
-//     alınır, kullanıcıya söylenir. Orada atılan tik, silme ve sayaçlar
-//     alınmaz: o sekmenin bayat kopyasıyla yenisini geri almak olurdu.
+//   - oraya SONRADAN eklenen işler (geçişte orada olmayan kimlikler) buraya
+//     alınır, kullanıcıya söylenir; alınamayan da SAYILIR ve söylenir. Orada
+//     yapılan düzenleme, tik, silme ve sayaçlar alınmaz: o sekmenin bayat
+//     kopyasıyla yenisini geri almak olurdu.
 //   - v30 sekmesinde "tüm veriyi sil" denirse burası da boşalır
 // DAMGA ise v31 ve SONRASI için: diskte daha yeni sürüm yazmışsa bu sekme
 // yazmaz, "sayfayı yenile" der. Yenileyince kilit kalkar (damgaAcilis):
@@ -158,43 +159,75 @@ function metinIzi(m) {
     return m.length + ":" + h;
 }
 
-function yeniGecis(eskiMetin, silindi) {
-    return { zaman: Date.now(), eski: metinIzi(eskiMetin), alinan: [], silindi: !!silindi };
+const KAT_ALANLARI = ["tekrarlayan", "hedefler", "denemeler", "konular", "aliskanliklar", "kaynaklar"];
+
+// Kimliği olmayan kayıt içeriğiyle tanınır: iki kez alınmasın.
+function kayitKimligi(x) {
+    return x && typeof x === "object" && x.id ? String(x.id) : "?" + metinIzi(JSON.stringify(x === undefined ? null : x));
+}
+
+// Eski plandaki her kaydı (alan, hafta ya da null, kayıt) diye dolaşır.
+function eskiyiGez(e, islev) {
+    for (const alan of KAT_ALANLARI) {
+        for (const x of (Array.isArray(e[alan]) ? e[alan] : [])) islev(alan, null, x);
+    }
+    for (const h in (e.haftalar || {})) {
+        const bloklar = (e.haftalar[h] || {}).bloklar;
+        for (const x of (Array.isArray(bloklar) ? bloklar : [])) islev("bloklar", h, x);
+    }
+}
+
+// onceki: daha önce tanınan kimlikler. Bir kez görülen kayıt bir daha alınmaz,
+// burada silindiyse DİRİLMEZ.
+function yeniGecis(eskiMetin, silindi, onceki) {
+    const bilinen = new Set(onceki || []);
+    try {
+        if (eskiMetin !== null) eskiyiGez(JSON.parse(eskiMetin), (alan, h, x) => bilinen.add(kayitKimligi(x)));
+    } catch (e) { /* okunamayan eski plan: tanınacak kayıt yok */ }
+    return { eski: metinIzi(eskiMetin), bilinen: [...bilinen], alinan: 0, alinamayan: 0, silindi: !!silindi };
 }
 
 function gecisCoz(metin) {
     try {
         const g = JSON.parse(metin);
-        return g && typeof g.zaman === "number" && Array.isArray(g.alinan) ? g : null;
+        return g && Array.isArray(g.bilinen) ? g : null;
     } catch (e) { return null; }
 }
 
+// Bu kayıt plana girerse ekran çizimi ya da sıralama çöker mi?
+function kayitSaglamMi(alan, x) {
+    if (!x || typeof x !== "object") return false;
+    const yazi = (...adlar) => adlar.every(ad => typeof x[ad] === "string");
+    if (alan === "bloklar" || alan === "tekrarlayan") return yazi("metin") && typeof x.gun === "number";
+    if (alan === "hedefler") return yazi("ad", "tarih");
+    if (alan === "denemeler") return yazi("ad", "tarih") && typeof x.net === "number";
+    if (alan === "konular") return yazi("ders", "ad");
+    if (alan === "kaynaklar") return yazi("ad") && typeof x.toplam === "number" && typeof x.yapilan === "number";
+    return yazi("ad");
+}
+
+function tariheGore(a, b) { return String(a.tarih || "").localeCompare(String(b.tarih || "")); }
+
 // Eski sürümlü sekmenin geçişten SONRA eklediklerini plana katar.
-// Ölçüt kimliğin içindeki oluşturma zamanı: geçişten eski bir iş burada
-// yoksa kullanıcı onu burada silmiştir, geri GETİRİLMEZ.
+// Ölçüt: kimlik geçişte (ya da önceki katmada) eski planda VAR MIYDI. Oluşturma
+// zamanına bakmak yetmiyordu (24.11.2026, ölçüldü): kimliği çözülemeyen iş ve
+// o sekmede yüklenen yedekteki eski tarihli iş SESSİZCE düşüyordu.
+// Alınamayan kayıt sayılır; sessiz düşme yok.
 function eskiyiKat(e) {
-    const yeniMi = (x, liste) => {
-        if (!x || !x.id || gecis.alinan.includes(x.id)) return false;
-        const z = idZamani(x.id);
-        if (z === null || z <= gecis.zaman) return false;
-        gecis.alinan.push(x.id);          // bir kez alınır; burada silinirse dirilmez
-        return !liste.some(y => y.id === x.id);
-    };
-    let adet = 0;
-    for (const alan of ["tekrarlayan", "hedefler", "denemeler", "konular", "aliskanliklar", "kaynaklar"]) {
-        veri[alan] = veri[alan] || [];
-        for (const x of (Array.isArray(e[alan]) ? e[alan] : [])) {
-            if (yeniMi(x, veri[alan])) { veri[alan].push(x); adet++; }
-        }
-    }
-    for (const h in (e.haftalar || {})) {
-        for (const x of ((e.haftalar[h] || {}).bloklar || [])) {
-            if (yeniMi(x, haftaKaydi(h).bloklar)) { haftaKaydi(h).bloklar.push(x); adet++; }
-        }
-    }
-    veri.hedefler.sort((a, b) => a.tarih.localeCompare(b.tarih));
-    veri.denemeler.sort((a, b) => a.tarih.localeCompare(b.tarih));
-    return adet;
+    const bilinen = new Set(gecis.bilinen);
+    eskiyiGez(e, (alan, h, x) => {
+        const kimlik = kayitKimligi(x);
+        if (bilinen.has(kimlik)) return;
+        bilinen.add(kimlik);
+        if (!kayitSaglamMi(alan, x)) { gecis.alinamayan++; return; }
+        const liste = h === null ? (veri[alan] = veri[alan] || []) : haftaKaydi(h).bloklar;
+        if (x.id && liste.some(y => y.id === x.id)) return;
+        liste.push(x.id ? x : Object.assign({}, x, { id: benzersizId() }));
+        gecis.alinan++;
+    });
+    gecis.bilinen = [...bilinen];
+    veri.hedefler.sort(tariheGore);
+    veri.denemeler.sort(tariheGore);
 }
 
 // Diskteki hâli belleğe alır (diske YAZMAZ). Diske yazılması gereken bir
@@ -207,7 +240,7 @@ function diskiOku(d) {
         if (ham === null && d.eski !== null) { ham = d.eski; yazilacak = true; }   // ilk açılış
     } else if (d.eski === null && g.eski !== null) {
         ham = null;                       // eski sekmede "tüm veriyi sil" dendi
-        gecis = yeniGecis(null, true);
+        gecis = yeniGecis(null, true, g.bilinen);
         yazilacak = true;
     }
     veri = ham === null ? bosVeri() : JSON.parse(ham);
@@ -215,15 +248,17 @@ function diskiOku(d) {
     if (eskiVeriyiTasi()) yazilacak = true;
     if (baslangiclariTamamla()) yazilacak = true;
     if (g && d.eski !== null && metinIzi(d.eski) !== g.eski) {
-        let adet = 0;
-        try {
-            adet = eskiyiKat(JSON.parse(d.eski));
+        let e = null;
+        try { e = JSON.parse(d.eski); } catch (hata) { /* yeni plan etkilenmez, aşağıda söylenir */ }
+        if (e && typeof e === "object") {
+            eskiyiKat(e);
             alanlariTamamla();
             baslangiclariTamamla();
-        } catch (e) { /* eski anahtar okunamıyor: yeni plan etkilenmez */ }
+        } else e = null;
         gecis.eski = metinIzi(d.eski);
         yazilacak = true;
-        if (typeof eskiSekmeUyarisi === "function") eskiSekmeUyarisi(adet);
+        if (typeof eskiSekmeUyarisi === "function") 
+            eskiSekmeUyarisi(gecis.alinan, e ? gecis.alinamayan : -1);   // -1: hiç okunamadı
     }
     return yazilacak;
 }
@@ -404,19 +439,15 @@ function benzersizId() {
 // tarihi buradan geri kazaniyoruz; tahmin degil, kaydin kendisi.
 // Cozulemezse null doner: "her zaman gecerli" (eski davranis korunur,
 // kullanicinin daha once gordugu sayilari sessizce degistirmeyiz).
-function idZamani(id) {
+function idHaftasi(id) {
     const s = String(id || "");
     if (s.length < 6) return null;
     const ms = parseInt(s.slice(0, -5), 36);
     if (!Number.isFinite(ms)) return null;
-    const yil = new Date(ms).getFullYear();
+    const t = new Date(ms);
+    const yil = t.getFullYear();
     if (yil < 2020 || yil > 2100) return null;   // id bu bicimde uretilmemis
-    return ms;
-}
-
-function idHaftasi(id) {
-    const ms = idZamani(id);
-    return ms === null ? null : haftaAnahtari(new Date(ms));
+    return haftaAnahtari(t);
 }
 
 function blokEkle(anahtar, bilgi, herHafta) {
@@ -739,7 +770,7 @@ function denemeEkle(ad, tarih, tur, dogru, yanlis, bos) {
         id: benzersizId(), ad: (ad || "Deneme").trim(), tarih, tur,
         dogru, yanlis, bos, net: Math.round(net * 100) / 100
     });
-    veri.denemeler.sort((a, b) => a.tarih.localeCompare(b.tarih));
+    veri.denemeler.sort(tariheGore);
     kaydet();
     return { tamam: true, uyari: uyari };
 }
@@ -1202,7 +1233,7 @@ function hedefEkle(ad, tarih) {
     ad = (ad || "").trim();
     if (!ad || !tarih) return;
     veri.hedefler.push({ id: benzersizId(), ad: ad, tarih: tarih });
-    veri.hedefler.sort((a, b) => a.tarih.localeCompare(b.tarih));
+    veri.hedefler.sort(tariheGore);
     kaydet();
 }
 
@@ -1261,7 +1292,7 @@ function iceAktar(metin) {
         // Kullanici "su anki tum veri degissin" diye onayladi: diskte ne
         // varsa bilerek uzerine yazilir, oteki sekmeler bunu okur.
         const d = hamOku();
-        if (d.okundu) { sonBilinen = d.ham; sonEski = d.eski; gecis = yeniGecis(d.eski, gecis && gecis.silindi); }
+        if (d.okundu) { sonBilinen = d.ham; sonEski = d.eski; gecis = yeniGecis(d.eski, gecis && gecis.silindi, gecis && gecis.bilinen); }
         kaydet();
         return true;
     } catch (e) {
@@ -1748,10 +1779,13 @@ function ayarGuncelle(ad, deger) {
 // Bellek de boşaltılır: sayfa yenilenene kadar araya giren bir kaydet
 // (odak sayacı gibi) silinen planı geri yazmasın.
 function tumVeriyiSil() {
+    // Eski sekme eski planı yeniden yazarsa geri alınmasın diye kimlikleri
+    // SİLMEDEN ÖNCE tanı.
+    const taninan = yeniGecis(hamOku().eski, true, gecis && gecis.bilinen).bilinen;
     depoSil(KAYIT_ADI);
     depoSil(ESKI_KAYIT_ADI);
     veri = bosVeri();
-    gecis = yeniGecis(null, true);   // eski sekme eski planı yazarsa geri alınmasın
+    gecis = yeniGecis(null, true, taninan);
     depoYaz(GECIS_ADI, JSON.stringify(gecis));
     const d = hamOku();
     sonBilinen = d.ham;

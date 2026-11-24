@@ -489,16 +489,17 @@ window.addEventListener("load", async function () {
       return { id: kimlik(t), gun: 2, bas: "10:00", bit: "11:00", metin: m, kategori: "genel", not: "", tamam: false };
     };
     var bilgi7 = function (m) { return { gun: 1, metin: m, bas: "16:00", bit: "17:00" }; };
-    var eskiUyari = [];
-    async function eskiAc() {
+    var eskiUyari = [], eskiDusen = [];
+    async function eskiAc(ekle) {
       sinamaTemizle();
       var plan = { surum: 2, tekrarlayan: [], haftalar: {}, sonCheckin: tarihAnahtari(new Date()) };
       plan.haftalar[bu] = { bloklar: [blok7("ORTAK", Date.now() - GUN)], tamamlananTekrar: [] };
+      if (ekle) ekle(plan);
       localStorage.setItem(ESKI, JSON.stringify(plan));
       var f = await cerceve('<scr' + 'ipt>var K="haftalikPlanVerisi";var veri=JSON.parse(localStorage.getItem(K));' +
         'function kaydet(){localStorage.setItem(K,JSON.stringify(veri));}' +
         'function ekle(h,b){(veri.haftalar[h]=veri.haftalar[h]||{bloklar:[],tamamlananTekrar:[]}).bloklar.push(b);kaydet();}</scr' + 'ipt>');
-      eskiUyari = []; eskiSekmeUyarisi = function (n) { eskiUyari.push(n); };
+      eskiUyari = []; eskiDusen = []; eskiSekmeUyarisi = function (n, alinamayan) { eskiUyari.push(n); eskiDusen.push(alinamayan); };
       yukle();
       await bekleMs(5);
       return { f: f, w: f.contentWindow };
@@ -564,6 +565,70 @@ window.addEventListener("load", async function () {
     ol("yedek yüklendikten sonra v30 sekmesinin eski işleri geri gelmiyor", !disk7("YEDEKTEN ONCE") && !disk7("ORTAK"));
     v30.f.remove();
 
+    /* ── katma yolunda SESSİZ DÜŞME yok (merkez denetimi) ── */
+    var son7 = function (d) { return d[d.length - 1]; };
+    v30 = await eskiAc();
+    v30.w.ekle(bu, Object.assign(blok7("KIMLIGI BOZUK"), { id: "bozukid" }));
+    v30.w.ekle(bu, (function () { var b = blok7("KIMLIKSIZ"); delete b.id; return b; })());
+    taz();
+    ol("kimliği çözülemeyen ya da kimliksiz iş sessizce düşmüyor, alınıyor ve sayılıyor",
+       bellek7("KIMLIGI BOZUK") && bellek7("KIMLIKSIZ") && son7(eskiUyari) === 2, "alınan=" + son7(eskiUyari));
+    checkinKaydet(); v30.w.veri.sonCheckin = "z"; v30.w.kaydet(); taz(); checkinKaydet();
+    ol("ve ikinci yazmada iki kez alınmıyor", say7("KIMLIGI BOZUK") === 1 && say7("KIMLIKSIZ") === 1,
+       say7("KIMLIGI BOZUK") + "/" + say7("KIMLIKSIZ"));
+    ol("alınan kimliksiz işe kimlik veriliyor (silinebilsin)",
+       veri.haftalar[bu].bloklar.every(function (b) { return !!b.id; }));
+    blokSil(bu, "bozukid");
+    v30.w.veri.sonCheckin = "t"; v30.w.kaydet(); taz(); checkinKaydet();
+    ol("silinince dirilmiyor", !disk7("KIMLIGI BOZUK"));
+    v30.f.remove();
+
+    v30 = await eskiAc(function (p) { p.haftalar[bu].bloklar.push(Object.assign(blok7("GECISTEN ONCE"), { id: "eskibozuk" })); });
+    blokSil(bu, "eskibozuk");
+    v30.w.ekle(bu, blok7("SONRA")); taz();
+    ol("geçişten önceki kimliği bozuk iş burada silindiyse dirilmiyor ve düşen sayılmıyor",
+       !bellek7("GECISTEN ONCE") && bellek7("SONRA") && son7(eskiUyari) === 1 && !son7(eskiDusen), "düşen=" + son7(eskiDusen));
+    v30.f.remove();
+
+    v30 = await eskiAc();
+    v30.w.ekle(bu, blok7("YEDEKTEN GELEN", Date.now() - 30 * GUN));
+    taz();
+    ol("v30 sekmesinde yüklenen yedekteki ESKİ TARİHLİ iş de alınıyor", bellek7("YEDEKTEN GELEN"));
+    v30.f.remove();
+
+    v30 = await eskiAc();
+    var bozukBlok = blok7("x"); delete bozukBlok.metin;
+    v30.w.veri.hedefler = [{ id: Date.now().toString(36) + "hedf1", ad: "TARIHSIZ HEDEF" }, { id: Date.now().toString(36) + "hedf2", ad: "SAGLAM HEDEF", tarih: "2027-01-01" }];
+    v30.w.ekle(bu, bozukBlok); v30.w.ekle(bu, blok7("SAGLAM IS"));
+    taz();
+    ol("çizimi çökertecek bozuk kayıt alınmıyor ama SAYILIYOR, sağlamlar alınıyor",
+       son7(eskiUyari) === 2 && son7(eskiDusen) === 2 && bellek7("SAGLAM HEDEF") && bellek7("SAGLAM IS") && !bellek7("TARIHSIZ"),
+       "alınan=" + son7(eskiUyari) + " düşen=" + son7(eskiDusen));
+    var hedefHata = "";
+    try { hedefEkle("YENI HEDEF", "2027-02-02"); } catch (e) { hedefHata = e.message; }
+    ol("sonrasında hedef eklemek çökmüyor ve kaydediliyor", !hedefHata && disk7("YENI HEDEF"), hedefHata);
+    v30.f.remove();
+
+    /* tarihsiz kayıt ilk geçişle geldiyse katma sıralamada yarıda kalmasın */
+    v30 = await eskiAc(function (p) { p.hedefler = [{ id: kimlik(Date.now() - GUN + 1), ad: "IKI", tarih: "2027-01-01" }, { id: kimlik(Date.now() - GUN), ad: "ESKI TARIHSIZ" }]; });
+    ol("tarihsiz hedefle geçiş çökmeden tamamlanıyor", bellek7("ORTAK") && bellek7("ESKI TARIHSIZ"));
+    v30.w.ekle(bu, blok7("KATILAN")); taz();
+    ol("tarihsiz hedef varken katma yarıda kalmıyor, sayı doğru", bellek7("KATILAN") && son7(eskiUyari) === 1, "alınan=" + son7(eskiUyari));
+    v30.f.remove();
+
+    v30 = await eskiAc();
+    localStorage.setItem(ESKI, "{bozuk");
+    taz();
+    ol("eski kayıt hiç okunamıyorsa bu da söyleniyor", eskiDusen.length === 1 && eskiDusen[0] === -1, JSON.stringify(eskiDusen));
+    v30.f.remove();
+
+    v30 = await eskiAc();
+    blokEkle(bu, bilgi7("YENI"), false);
+    localStorage.removeItem(ESKI); yukle();
+    v30.w.veri.sonCheckin = "k"; v30.w.kaydet(); yukle(); checkinKaydet();
+    ol("bir v30 sekmesinde her şey silindikten sonra öteki v30 sekmesi silineni geri getiremiyor", !disk7("ORTAK") && !disk7("YENI"));
+    v30.f.remove();
+
     /* ── damga: v31 ve sonrası ── */
     var surumAc = async function (v) {
       var f = await cerceve('<meta charset="utf-8"><scr' + 'ipt src="cekirdek.js?v=' + v + '&t=' + damgaT + '"></scr' + 'ipt>');
@@ -611,6 +676,13 @@ window.addEventListener("load", async function () {
     ol("eski sekme yazınca ekranda kapatılabilir uyarı çıkıyor",
        await bekle(function () { return d7.getElementById("eskiSekmeUyari"); }) &&
        (d7.querySelector("#eskiSekmeUyari button").click(), !d7.getElementById("eskiSekmeUyari")));
+    var kotu = blok7("x"); delete kotu.metin;
+    var plan7 = { surum: 2, tekrarlayan: [], haftalar: {} };
+    plan7.haftalar[bu] = { bloklar: [kotu, blok7("EKRANA GELEN")] };
+    localStorage.setItem(ESKI, JSON.stringify(plan7));
+    ol("ekranda alınan ve ALINAMAYAN sayısı ayrı ayrı yazıyor",
+       await bekle(function () { var m = d7.getElementById("eskiSekmeUyari").textContent; return /eklediğin 1 iş/.test(m) && /1 kayıt ALINAMADI/.test(m); }),
+       (d7.getElementById("eskiSekmeUyari") || {}).textContent);
     localStorage.setItem("haftalikPlanDamga", "99");
     ol("yeni sürüm yazınca ekranda yenile uyarısı kendiliğinden çıkıyor",
        await bekle(function () { return d7.querySelector("#surumUyari button"); }));

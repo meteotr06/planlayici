@@ -1940,10 +1940,12 @@ surumUyarisi = () => kaliciUyari("surumUyari",
     "⚠️ Planlayıcının yeni sürümü başka sekmede açıldı. Bu sekme artık kaydetmiyor; planın güvende.",
     "Sayfayı yenile", () => location.reload());
 
-eskiSekmeUyarisi = (adet) => kaliciUyari("eskiSekmeUyari",
+eskiSekmeUyarisi = (adet, alinamayan) => kaliciUyari("eskiSekmeUyari",
     "⚠️ Planlayıcının eski sürümü başka bir sekmede ya da kurulu uygulamada açık. " +
     (adet ? "Orada eklediğin " + adet + " iş buraya alındı. " : "") +
-    "Orada attığın tikler, sildiklerin ve sayaçlar alınmadı: o sekmeyi kapat ya da yenile.",
+    (alinamayan > 0 ? alinamayan + " kayıt ALINAMADI (bozuk), o sekmeyi kapatmadan önce kontrol et. " : "") +
+    (alinamayan < 0 ? "Oradaki kayıt okunamadı, hiçbir iş ALINAMADI. " : "") +
+    "Orada yaptığın düzenleme, tik, silme, sayaç ve ayarlar alınmadı: o sekmeyi kapat ya da yenile.",
     "Tamam", (bar) => bar.remove());
 
 window.addEventListener("storage", (e) => {
