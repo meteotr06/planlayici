@@ -70,7 +70,10 @@ body.acik {
        DOKUNULMADI. Yenisi: --arka 5,21 · --kart 5,89 · --kart-acik 5,03. */
     --soluk: #5b647d;
     --yesil-metin: #137034;
-    --durum-acil: #b91c1c;
+    /* #b91c1c idi: rozet kendi satirinda (--kart-acik) durunca 4,44
+       olculdu (08.12.2026); yukaridaki 5,09 hesabi rozeti beyaz kart
+       uzerinde varsaymisti. Yenisi 5,16. Yalniz acil rozetinde kullaniliyor. */
+    --durum-acil: #a61b1b;
     --durum-yakin: #92400e;
     --durum-uzak: #1e3ba8;
     --sil: #b91c1c;
@@ -116,6 +119,12 @@ body {
 }
 
 button { font-family: inherit; cursor: pointer; }
+
+/* YER TUTUCU YAZI (08.12.2026, olculdu). Yalniz hizli ekle kutusunun
+   yer tutucusuna renk verilmisti; oteki 19 kutu tarayicinin varsayilani
+   #757575 ile kaliyordu: koyu temada 4,04, acik temada 4,08 (esik 4,5).
+   Hizli ekle kutusundaki secim butun kutulara yayildi. */
+input::placeholder, textarea::placeholder { color: var(--soluk); opacity: 1; }
 
 /* ---------- Üst bar ---------- */
 header {
@@ -185,6 +194,10 @@ header h1 span { color: var(--vurgu-metin); }
     min-width: 0;
 }
 .hizli-serit input:focus { outline: none; }
+/* Kutunun kendi cizgisi kaldirilmisti, yerine bir sey konmamisti: klavyeyle
+   gelen kullanici odagin nerede oldugunu goremiyordu (08.12.2026, olculdu:
+   102 odaklanabilir ogeden odak izi olmayan tek oge). Iz seride cizilir. */
+.hizli-serit:focus-within { border-color: var(--vurgu); box-shadow: 0 0 0 1px var(--vurgu); }
 .hizli-serit input::placeholder { color: var(--soluk); }
 .hizli-serit .birincil { padding: 6px 16px; }
 
@@ -364,6 +377,11 @@ header h1 span { color: var(--vurgu-metin); }
 }
 
 .blok-saat { color: var(--soluk); font-size: 0.68rem; }
+/* KOYU TEMADA blok zemini (tur rengi %22 + kart) --soluk icin fazla acik:
+   olculdu 2,97 - 3,66, sekiz turun hepsinde esik 4,5 altinda (08.12.2026).
+   Soluk ile yazi renginin yarisi: en dusuk 5,00. Acik tema zaten geciyordu
+   (4,78), dokunulmadi. */
+body:not(.acik) .blok-saat { color: color-mix(in srgb, var(--soluk) 50%, var(--yazi)); }
 .blok-ad { font-weight: 600; word-break: break-word; }
 .blok.tamam { opacity: 0.45; }
 .blok.tamam .blok-ad { text-decoration: line-through; }
@@ -649,6 +667,9 @@ body.acik .panel.asistan { border-color: #c3ccea; background: linear-gradient(16
     overflow-y: auto;
 }
 .pencere h3 { font-size: 1.05rem; }
+/* Pencere acilinca odak pencerenin kendisine konuyor (tabindex=-1);
+   Tab ilk dugmeye gecer. Butun pencerenin cevresine halka cizilmesin. */
+.pencere:focus { outline: none; }
 
 .alan { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--soluk); flex: 1; }
 .alan input, .alan select, .alan textarea {

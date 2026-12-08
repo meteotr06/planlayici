@@ -156,7 +156,13 @@
         return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
     }
     function renkCifti() {
-        var kok = getComputedStyle(document.documentElement);
+        /* BODY UZERINDEN OKUNUR (08.12.2026, 06 Planlayicida olculdu).
+           Planlayici acik temayi `body.acik` ile kuruyor; degiskenler
+           kok ogede (html) hep KOYU kaliyordu. Kapi acik temada #f5f5f5
+           yazi ile acik zemine dusuyordu: 1,03 -- gorunmez. Body kok
+           ogenin degiskenlerini zaten miras alir; temayi kok ogede kuran
+           uygulamalar icin sonuc degismez. Ortak kopyaya da tasinmali. */
+        var kok = getComputedStyle(document.body || document.documentElement);
         var zemin = '';
         /* Sayfanin kart/panel yuzeyini ara; ilk OPAK olani al. */
         ['--kart', '--panel', '--yuzey', '--zemin2', '--zemin'].some(function (ad) {
@@ -218,6 +224,10 @@
             new MutationObserver(renkleriTazele).observe(
                 document.documentElement,
                 { attributes: true, attributeFilter: ['data-tema', 'data-renk', 'class'] });
+            /* Temayi body uzerinde kuran uygulama da izlenir (yukaridaki not). */
+            if (document.body) new MutationObserver(renkleriTazele).observe(
+                document.body,
+                { attributes: true, attributeFilter: ['data-tema', 'class'] });
         } catch (e) {}
         try {
             var m = window.matchMedia('(prefers-color-scheme: dark)');

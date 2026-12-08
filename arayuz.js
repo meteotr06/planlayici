@@ -928,7 +928,60 @@ function pencereGecerliMi(bilgi) {
 
 document.getElementById("mIptal").onclick = pencereKapat;
 kaplama.onclick = (e) => { if (e.target === kaplama) pencereKapat(); };
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") pencereKapat(); });
+/* PENCERELER: Esc, klavye odagi ve arka plan (08.12.2026, olculdu).
+   Esc bes pencereden YALNIZ bu blok penceresini kapatiyordu. Sihirbaz,
+   ayarlar ve odak penceresi acilinca klavye odagi ARKADA kaliyordu: Tab
+   ortulu sayfada geziyordu. Kapaninca odak kayboluyordu.
+   Esc = arka plana tiklamak: her pencere kendi kapanis yolunu kullanir,
+   yeni bir kapanis yolu icat edilmez. Odak (Pomodoro) penceresinin arka
+   plan kapanisi yok -- calisan sayaci kazara bir tus bitirmesin; Esc de
+   kapatmaz, "Bitir" dugmesi Tab ile bulunur. */
+document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll(".kaplama:not(.gizli)").forEach((k) => k.click());
+});
+/* "Acan" tiklama ya da tus aninda odakta olan ogedir. focusin olayina
+   baglanmadi: belge odakta degilken (arka sekme, cerceve) o olay hic
+   gelmiyor, etkin oge yine de degisiyor -- olculdu. Odak bosluktaysa
+   (takvimde bos saate tiklamak) acan yoktur: eski bir kutuya donmek
+   telefonda klavyeyi acar. */
+let pencereDisiSonOdak = null;
+function acaniKaydet() {
+    const a = document.activeElement;
+    if (!a || a === document.body) pencereDisiSonOdak = null;
+    else if (!a.closest(".kaplama")) pencereDisiSonOdak = a;
+}
+document.addEventListener("click", acaniKaydet, true);
+document.addEventListener("keydown", acaniKaydet, true);
+const pencereAcan = new Map();
+function arkaPlaniAyarla() {
+    const acik = !!document.querySelector(".kaplama:not(.gizli)");
+    for (const c of document.body.children) {
+        if (!c.classList.contains("kaplama")) c.inert = acik;
+    }
+}
+document.querySelectorAll(".kaplama").forEach((k) => {
+    new MutationObserver(() => {
+        const acik = !k.classList.contains("gizli");
+        arkaPlaniAyarla();
+        if (acik && !pencereAcan.has(k)) {
+            pencereAcan.set(k, pencereDisiSonOdak);
+            if (!k.contains(document.activeElement)) {
+                const p = k.querySelector(".pencere");
+                p.tabIndex = -1;
+                p.focus();
+            }
+        } else if (!acik && pencereAcan.has(k)) {
+            const acan = pencereAcan.get(k);
+            pencereAcan.delete(k);
+            const odakKayip = !document.activeElement || document.activeElement === document.body
+                || k.contains(document.activeElement);
+            if (odakKayip && acan && acan.isConnected && !acan.closest(".kaplama.gizli")) acan.focus();
+        }
+    }).observe(k, { attributes: true, attributeFilter: ["class"] });
+});
+// Sayfa acilirken pencere zaten acik olabilir (gunluk karsilama).
+arkaPlaniAyarla();
 
 document.getElementById("mKaydet").onclick = () => {
     if (!yazilabilirMi()) return;

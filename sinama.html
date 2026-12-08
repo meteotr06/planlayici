@@ -806,6 +806,172 @@ window.addEventListener("load", async function () {
     ol("hızlı ekle bölümü sonuna kadar koştu", false, String(hata8 && hata8.stack || hata8).slice(0, 300));
   }
 
+  /* ── 7) ARAYÜZ DENETİMİ (08.12.2026) ─────────────────────────────
+     Uygulamanın KENDİSİ (index.html) bir çerçevede açılır; renkler
+     tarayıcının HESAPLADIĞI değerden okunur, tahmin edilmez. Eşik WCAG
+     AA, normal yazı 4,5. Renk ölçümleri iki tema × altı vurgu = 12
+     bileşimde. Servis işçisi kaydı çıkarılır: sınama adresinde eski
+     dosyayı önbellekten sunan bir işçi bırakmasın.
+     Ölçüm sırası: önce bu sınamalar KALDI (yer tutucu 4,04 · kurulum
+     kapısı açık temada 1,03 · blok saati koyu temada 2,97 · acil rozet
+     açık temada 4,44 · Esc beş pencereden yalnız birini kapatıyordu ·
+     hızlı ekle kutusunda odak izi yoktu), sonra düzeltildi. */
+  try {
+    sinamaTemizle();
+    var uHtml = await (await fetch("index.html?t=" + Date.now(), { cache: "no-store" })).text();
+    uHtml = uHtml.replace(/navigator\.serviceWorker\.register\([^)]*\);?/, "");
+    var fu = await cerceve(uHtml), U = fu.contentWindow, UD = U.document;
+    var tik = function () { return new Promise(function (r) { setTimeout(r, 40); }); };
+    function durdur() {
+      var y = UD.createElement("style");
+      y.textContent = "*,*::before,*::after{transition:none!important;animation:none!important}";
+      UD.head.appendChild(y);
+    }
+    durdur();
+    function rgbOku(c) {
+      var m = c.match(/^rgba?\(([^)]+)\)/), p;
+      if (m) { p = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; }
+      m = c.match(/^color\(srgb ([^)]+)\)/);
+      if (m) { p = m[1].split(/[ \/]+/).filter(Boolean).map(Number); return [p[0] * 255, p[1] * 255, p[2] * 255, p.length > 3 ? p[3] : 1]; }
+      return [0, 0, 0, 0];
+    }
+    function ustune(f, b) { var a = f[3]; return [0, 1, 2].map(function (i) { return f[i] * a + b[i] * (1 - a); }).concat(1); }
+    function parlak(c) {
+      var v = c.slice(0, 3).map(function (x) { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+      return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+    }
+    /* Zemin kökten aşağı birleştirilir; ata opaklığı da hesaba girer
+       (yarı saydam katman ve opacity, yazıyla zemini birlikte soldurur). */
+    function karsitlik(el, renk) {
+      var z = []; for (var n = el; n; n = n.parentElement) z.unshift(n);
+      function g(i, alt) {
+        var s = U.getComputedStyle(z[i]), o = parseFloat(s.opacity), sonra = ustune(rgbOku(s.backgroundColor), alt), r;
+        r = i === z.length - 1 ? [sonra, ustune(rgbOku(renk || s.color), sonra)] : g(i + 1, sonra);
+        if (o < 1) r = r.map(function (c) { return [0, 1, 2].map(function (k) { return alt[k] * (1 - o) + c[k] * o; }).concat(1); });
+        return r;
+      }
+      var r = g(0, [255, 255, 255, 1]), a = parlak(r[0]), b = parlak(r[1]);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    }
+    var RENKLER = ["", "okyanus", "orman", "gunbatimi", "lavanta", "gri"];
+    function herKombin(f) {
+      var kotu = [];
+      ["koyu", "acik"].forEach(function (t) {
+        RENKLER.forEach(function (r) {
+          UD.body.classList.toggle("acik", t === "acik");
+          if (r) UD.documentElement.dataset.renk = r; else delete UD.documentElement.dataset.renk;
+          f(t + "/" + (r || "mavi"), kotu);
+        });
+      });
+      return kotu;
+    }
+
+    // a) yer tutucu yazılar (tarayıcının varsayılanı #757575 kalıyordu)
+    var yerler = Array.prototype.slice.call(UD.querySelectorAll("input[placeholder], textarea[placeholder]"));
+    var kotuY = herKombin(function (k, kotu) {
+      yerler.forEach(function (el) {
+        var o = karsitlik(el, U.getComputedStyle(el, "::placeholder").color);
+        if (o < 4.5) kotu.push(k + " #" + el.id + " " + o.toFixed(2));
+      });
+    });
+    ol("arayüz: " + yerler.length + " yer tutucu yazı × 12 tema/vurgu, hepsi ≥ 4,5", yerler.length >= 19 && !kotuY.length,
+       kotuY.length + " kaldı: " + kotuY.slice(0, 2).join(" · "));
+
+    // b) blok içindeki saat ve ad yazısı, sekiz türün hepsinde
+    var KAT = U.eval("Object.keys(KATEGORILER).map(function (k) { return KATEGORILER[k].renk; })");
+    var db = UD.createElement("div"); db.className = "blok";
+    db.innerHTML = '<span class="blok-saat">09:00–10:00</span><span class="blok-ad">Deneme</span>';
+    UD.getElementById("takvimIc").appendChild(db);
+    var kotuB = herKombin(function (k, kotu) {
+      KAT.forEach(function (c) {
+        db.style.setProperty("--renk", c);
+        ["blok-saat", "blok-ad"].forEach(function (s) {
+          var o = karsitlik(db.querySelector("." + s));
+          if (o < 4.5) kotu.push(k + " " + s + " " + c + " " + o.toFixed(2));
+        });
+      });
+    });
+    db.remove();
+    ol("arayüz: blok saat ve ad yazısı " + KAT.length + " tür × 12 tema/vurgu ≥ 4,5", KAT.length === 8 && !kotuB.length,
+       kotuB.length + " kaldı: " + kotuB.slice(0, 2).join(" · "));
+
+    // c) hedef rozetleri (acil / yakın / uzak) kendi satır zemininde
+    var hk = UD.createElement("div"); hk.className = "hedef";
+    hk.innerHTML = '<span class="hedef-rozet acil">2 gün</span><span class="hedef-rozet yakin">6 gün</span><span class="hedef-rozet uzak">40 gün</span>';
+    UD.getElementById("hedefListe").appendChild(hk);
+    var kotuR = herKombin(function (k, kotu) {
+      Array.prototype.forEach.call(hk.children, function (r) {
+        var o = karsitlik(r); if (o < 4.5) kotu.push(k + " " + r.className + " " + o.toFixed(2));
+      });
+    });
+    hk.remove();
+    ol("arayüz: hedef rozetleri 3 durum × 12 tema/vurgu ≥ 4,5", !kotuR.length, kotuR.slice(0, 2).join(" · "));
+
+    // d) kurulum kapısı: temayı uygulamanın KENDİ düğmesiyle değiştir
+    UD.body.classList.remove("acik"); delete UD.documentElement.dataset.renk;
+    await bekle(function () { return UD.querySelector(".kurulum-kapi"); }, 3000);
+    var kapiOlc = function () { var k = UD.querySelector(".kurulum-kapi"); return k ? karsitlik(k) : 0; };
+    var temaDugme = UD.getElementById("temaBtn"), kapiSonuc = [];
+    for (var td = 0; td < 2; td++) {
+      temaDugme.click(); await tik();
+      kapiSonuc.push((UD.body.classList.contains("acik") ? "açık " : "koyu ") + kapiOlc().toFixed(2));
+    }
+    ol("arayüz: kurulum kapısı tema düğmesiyle iki temada da ≥ 4,5",
+       kapiSonuc.every(function (s) { return parseFloat(s.split(" ")[1]) >= 4.5; }), kapiSonuc.join(" · "));
+    temaDugme.click(); await tik();                      // açık temada bırak
+    var acikKaldi = UD.body.classList.contains("acik");
+    fu.remove();
+    fu = await cerceve(uHtml + "<!-- yeniden -->"); U = fu.contentWindow; UD = U.document; durdur();
+    await bekle(function () { return UD.querySelector(".kurulum-kapi"); }, 3000);
+    ol("arayüz: açık temada sıfırdan açılınca kurulum kapısı ≥ 4,5",
+       acikKaldi && UD.body.classList.contains("acik") && kapiOlc() >= 4.5, "açık=" + UD.body.classList.contains("acik") + " " + kapiOlc().toFixed(2));
+
+    // e) pencereler: odak içeri, arka plan etkisiz, Esc kapatır, odak geri döner
+    function acikPencereler() { return Array.prototype.map.call(UD.querySelectorAll(".kaplama:not(.gizli)"), function (k) { return k.id; }); }
+    function esc() { UD.dispatchEvent(new U.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); }
+    UD.querySelectorAll(".kaplama").forEach(function (k) { k.classList.add("gizli"); }); await tik();
+    var acicilar = { kaplama: "yeniBlokBtn", sihirbazKaplama: "sihirbazBtn", checkinKaplama: "checkinBtn", ayarlarKaplama: "ayarlarBtn" };
+    for (var pid in acicilar) {
+      var dg = UD.getElementById(acicilar[pid]);
+      dg.focus(); dg.click(); await tik();
+      var icerde = UD.getElementById(pid).contains(UD.activeElement), arkaEtkisiz = UD.querySelector("header").inert === true;
+      esc(); await tik();
+      var kapandi = acikPencereler().indexOf(pid) < 0, geriDondu = UD.activeElement === dg, arkaAcik = UD.querySelector("header").inert === false;
+      ol("arayüz: " + pid + " — odak içeri, arka plan etkisiz, Esc kapatır, odak açan düğmeye döner",
+         icerde && arkaEtkisiz && kapandi && geriDondu && arkaAcik,
+         "içeride=" + icerde + " arka=" + arkaEtkisiz + " kapandı=" + kapandi + " döndü=" + geriDondu + " açıldı=" + arkaAcik);
+    }
+    U.odakAc("Deneme"); await tik();
+    var odakIcerde = UD.getElementById("odakKaplama").contains(UD.activeElement);
+    esc(); await tik();
+    ol("arayüz: odak sayacı açılınca odak pencerede; Esc çalışan sayacı kazara bitirmiyor",
+       odakIcerde && acikPencereler().indexOf("odakKaplama") >= 0, "içeride=" + odakIcerde + " açık=" + acikPencereler().join(","));
+    UD.getElementById("odakBitir").click(); await tik();
+
+    // f) hızlı ekle kutusu: odak görünür olmalı (outline:none idi, yerine bir şey yoktu)
+    var hs = UD.querySelector(".hizli-serit"), hg = UD.getElementById("hizliGiris");
+    var izOku = function () { var a = U.getComputedStyle(hs), b = U.getComputedStyle(hg); return [a.borderColor, a.boxShadow, a.outlineStyle, b.outlineStyle, b.boxShadow].join("|"); };
+    hg.blur(); var izOnce = izOku(); hg.focus(); var izSonra = izOku(); hg.blur();
+    ol("arayüz: hızlı ekle kutusunda klavye odağı görünür", izOnce !== izSonra, izSonra);
+
+    // g) dar ekran: SIFIRDAN yüklenince yatay kaydırma yok (örnek programla dolu)
+    U.confirm = function () { return true; };
+    var ornek = UD.getElementById("ornekBtn"); if (ornek) ornek.click();
+    var dar = [];
+    for (var gi = 0, gen = [360, 375]; gi < gen.length; gi++) {
+      fu.remove();
+      fu = await cerceve(uHtml + "<!-- " + gen[gi] + " -->"); fu.style.width = gen[gi] + "px"; fu.style.height = "640px";
+      U = fu.contentWindow; UD = U.document; fu.srcdoc = uHtml + "<!-- " + gen[gi] + " yeniden -->";
+      await new Promise(function (r) { fu.onload = r; }); U = fu.contentWindow; UD = U.document; await tik();
+      dar.push(gen[gi] + ": " + (UD.documentElement.scrollWidth - UD.documentElement.clientWidth) + " px taşma, " + UD.querySelectorAll(".blok").length + " blok");
+    }
+    ol("arayüz: 360 ve 375 genişlikte sayfa yatay kaymıyor",
+       dar.every(function (s) { return / 0 px/.test(s) || /: 0 px/.test(s); }), dar.join(" · "));
+    fu.remove();
+  } catch (hata9) {
+    ol("arayüz denetimi bölümü sonuna kadar koştu", false, String(hata9 && hata9.stack || hata9).slice(0, 300));
+  }
+
   // ── Sonuç ───────────────────────────────────────────────────────────
   sinamaTemizle();
   if (!sinamaIzinli) {
