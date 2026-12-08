@@ -22,8 +22,10 @@ Kusursuzluk iddia değil, ölçüm kaydıdır (K-54, K-111). Aşağıda ölçül
 | 8 | Pencere kapanınca odak kayboluyordu | 0 / 4 geri dönüyor | 4 / 4 | düzeltildi |
 | 9 | Hızlı ekle kutusunda odak izi yok | 1 / 102 öğe izsiz | 0 / 102 | düzeltildi |
 | 10 | Tamamlanmış blok (`opacity: .45`) yazısı | 1,69 – 3,07 | aynı | **TASARIM KARARI** (K-108) |
+| 11 | `guncelle.js` update() reddi yakalanmıyordu (konsolda yakalanmamış red) | 1 red / 1 çağrı | 0 / 1 | düzeltildi (merkez doğruladı) |
 
 `sinama.html`: önce 112/112 → yeni 12 sınama yazıldı → **KIRMIZI 113/124 (11 kaldı)** → düzeltme → **YEŞİL 124/124**.
+Ek tur (#11): sahte servis işçisiyle 1 sınama → **KIRMIZI 124/125** → düzeltme → **YEŞİL 125/125**.
 
 ## 1. Metin kontrastı — payda
 
@@ -56,8 +58,9 @@ Yanlış pozitif (kusur değil): `#bildirim` gizliyken `opacity: 0` olduğu içi
   kuruyor, `<html>` değişkenleri hep koyu kalıyor. Cihazı açık temada olan her kullanıcı için varsayılan
   durum buydu. Yerel kopya body üzerinden okuyacak ve body sınıfını izleyecek şekilde düzeltildi.
   **ORTAK KOPYA (`HESAP MAKİNESİ\ortak\kurulum.js`) aynı değişikliği almalı** — yoksa yeniden
-  kopyalamada kusur geri gelir (sınama yakalar). Temayı body üzerinde kuran öteki uygulamalarda da
-  aynı sınıf olabilir (K-28): ölçülmedi.
+  kopyalamada kusur geri gelir (sınama yakalar). Merkez ölçtü (08.12.2026): on kopya var, temayı
+  body üzerinde kuran TEK uygulama 06 Planlayıcı; öteki uygulamalarda kusur ısırmıyor. Bakım işi,
+  acil değil — ama bir uygulama temayı body üzerine taşırsa görünmez kapıyı sessizce miras alır.
 
 ## 2. Taşma — payda
 
@@ -105,8 +108,10 @@ Her yüklemede (8 yükleme) iki satır:
    **Gerçek Chrome üzerinde ölçülmedi.**
 2. Yalnız ilk açılışta: `Uncaught (in promise) InvalidStateError: Failed to update a ServiceWorker` —
    kaynak `guncelle.js` (`try { r.update(); } catch (e) {}`): try/catch söz reddini YAKALAMAZ.
-   Çevrimdışıyken de aynı yakalanmamış red düşer. Ortak modül; yeşili bu ortamda gösterilemediği
-   için **dokunulmadı**. Öneri (ortak kopyaya): `var p = r.update(); if (p && p.catch) p.catch(function () {});`
+   Çevrimdışıyken de aynı yakalanmamış red düşer. İlk turda dokunulmamıştı; merkez kusuru doğruladı,
+   ek turda sahte servis işçisiyle (update() çağrılır ve reddeder, çağrı sayılır) KIRMIZI gösterilip
+   **düzeltildi**: dönen sözün reddi `.catch` ile yakalanıyor.
+   Ortak kopyalar (merkez ölçtü: on kopya, hepsi eski sürüm) aynı satırı almalı — bakım işi.
 
 ## Ölçülmedi
 
@@ -125,5 +130,5 @@ yerine ne konacağı (zemin soluk + yazı tam, yalnız çizgi, yalnız işaret�
 
 ## Yayın notu
 
-Değişen dosyalar: `stil.css`, `arayuz.js`, `kurulum.js`, `sinama.html`. Damga v31 BIRAKILDI.
+Değişen dosyalar: `stil.css`, `arayuz.js`, `kurulum.js`, `guncelle.js`, `sinama.html`. Damga v31 BIRAKILDI.
 Kurulu kullanıcıya inmesi için damga artışı ve yayın gerekir — kullanıcının kendi penceresinde onayı.

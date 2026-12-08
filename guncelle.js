@@ -302,7 +302,15 @@
             if (simdi - sonSordu < A.dakika * 60000) return;
             sonSordu = simdi;
             navigator.serviceWorker.getRegistration().then(function (r) {
-                if (r) { try { r.update(); } catch (e) {} }
+                /* update() SOZ dondurur; try/catch yalniz senkron hatayi
+                   yakalar, sozun REDDINI yakalamaz. Ag yokken konsola
+                   yakalanmamis red dusuyordu (08.12.2026, olculdu). */
+                if (r) {
+                    try {
+                        var s = r.update();
+                        if (s && s.catch) s.catch(function () {});
+                    } catch (e) {}
+                }
             }).catch(function () {});
         }
 

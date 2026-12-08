@@ -972,6 +972,33 @@ window.addEventListener("load", async function () {
     ol("arayüz denetimi bölümü sonuna kadar koştu", false, String(hata9 && hata9.stack || hata9).slice(0, 300));
   }
 
+  /* ── 8) GÜNCELLEME SORUSU REDDİ (08.12.2026) ──────────────────────
+     guncelle.js `try { r.update(); } catch (e) {}` yazıyordu: update()
+     bir söz döndürür, try/catch onun REDDİNİ yakalamaz. Ağ yokken ya da
+     sw.js gelmezken konsola yakalanmamış red düşüyordu (panelde ilk
+     açılışta görüldü: InvalidStateError). Korunuyor görünen, korunmayan yer.
+     Sahte servis işçisi: update() çağrılır ve reddeder. Çağrı SAYILIR,
+     yoksa hiç sorulmadığı için de "red yok" çıkardı. */
+  try {
+    var fg = await cerceve('<meta charset="utf-8"><scr' + 'ipt>' +
+      'window.__red = []; window.__cagri = 0;' +
+      'addEventListener("unhandledrejection", function (e) { __red.push(String(e.reason && e.reason.message || e.reason)); e.preventDefault(); });' +
+      'Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: {' +
+      ' controller: {}, ready: Promise.resolve({}), addEventListener: function () {},' +
+      ' register: function () { return Promise.resolve({}); },' +
+      ' getRegistration: function () { return Promise.resolve({ update: function () { __cagri++; return Promise.reject(new Error("AG YOK")); } }); } } });' +
+      '</scr' + 'ipt><scr' + 'ipt src="guncelle.js?t=' + Date.now() + '"></scr' + 'ipt>' +
+      '<scr' + 'ipt>try { new Guncelle({ dakika: 30, otomatik: false }); } catch (e) { __red.push("kurucu: " + e.message); }</scr' + 'ipt>');
+    var G = fg.contentWindow;
+    await bekle(function () { return G.__cagri > 0; }, 1500);
+    await new Promise(function (r) { setTimeout(r, 150); });
+    ol("güncelleme sorusu: update() reddi yakalanıyor, konsola yakalanmamış red düşmüyor",
+       G.__cagri > 0 && G.__red.length === 0, "çağrı=" + G.__cagri + " red=" + G.__red.join(" · "));
+    fg.remove();
+  } catch (hata10) {
+    ol("güncelleme sorusu bölümü sonuna kadar koştu", false, String(hata10 && hata10.stack || hata10).slice(0, 300));
+  }
+
   // ── Sonuç ───────────────────────────────────────────────────────────
   sinamaTemizle();
   if (!sinamaIzinli) {
