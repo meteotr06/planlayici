@@ -24,6 +24,13 @@ let duzenlenenId = null;        // pencere açıkken düzenlenen blok (yeni ise 
 let ilkCizim = true;
 let gizliKategoriler = new Set(); // filtreyle gizlenenler
 let gorunum = depoOku("gorunum") || "hafta"; // "hafta" | "bugun"
+let cizilenGun = "";            // takvim hangi gün için çizildi (gece yarısı geçince tazelenir)
+let planSeridiKapali = false;   // "Bugünü planla" satırı bu açılışta kapatıldı
+
+// Çizgi simge; şekilleri index.html başındaki <symbol> listesinde.
+function simge(ad) {
+    return '<svg class="simge" aria-hidden="true"><use href="#s-' + ad + '"/></svg>';
+}
 
 function bakilanTarih() {
     const t = new Date();
@@ -56,7 +63,7 @@ function ustBariCiz() {
     const pazar = new Date(pzt);
     pazar.setDate(pazar.getDate() + 6);
     document.getElementById("haftaEtiketi").textContent =
-        pzt.getDate() + " " + AY_ADLARI[pzt.getMonth()] + " – " +
+        pzt.getDate() + (pzt.getMonth() === pazar.getMonth() ? "" : " " + AY_ADLARI[pzt.getMonth()]) + " – " +
         pazar.getDate() + " " + AY_ADLARI[pazar.getMonth()] + " " + pazar.getFullYear();
 
     const o = haftaOzeti(bakilanAnahtar());
@@ -64,7 +71,7 @@ function ustBariCiz() {
         ? "Bu hafta henüz plan yok"
         : "<b>" + o.biten + "</b>/" + o.toplam + " tamam · " + sureMetni(o.dakikaToplam) + " planlı";
 
-    document.getElementById("ornekBtn").style.display = tamamenBosMu() ? "" : "none";
+    gunSeridiCiz();
 
     // 🔥 Seri göstergesi
     const seri = seriHesapla();
@@ -85,6 +92,17 @@ function ustBariCiz() {
     } else {
         sayacEl.style.display = "none";
     }
+}
+
+// Takvimin üstündeki satır: "Bugünü planla" (bugün planlanmadıysa) ve
+// "Örnek program" (plan boşken). Dolu planda örnek program Ayarlar içindedir.
+function gunSeridiCiz() {
+    const planla = !checkinYapildiMi() && !planSeridiKapali;
+    const bos = tamamenBosMu();
+    document.getElementById("bugunPlan").hidden = !planla;
+    document.getElementById("ornekBtn").hidden = !bos;
+    document.getElementById("gunSeridi").hidden = !planla && !bos;
+    document.getElementById("ornekAyarBtn").hidden = bos;
 }
 
 // ---------- 🔢 Soru sayacı ----------
@@ -349,23 +367,41 @@ function gelisimCiz() {
 }
 
 // ---------- Kategori filtresi (göstergeler) ----------
+// Çipler bir kez kurulur, sonra yalnız hâlleri değişir: kaydırma yeri ve
+// klavye odağı her çizimde başa dönmesin.
 function filtreCiz() {
     const kap = document.getElementById("filtreListe");
-    kap.innerHTML = "";
-    for (const k in KATEGORILER) {
-        const kat = KATEGORILER[k];
-        const dugme = document.createElement("button");
-        dugme.className = "filtre-cip" + (gizliKategoriler.has(k) ? " kapali" : "");
-        dugme.style.setProperty("--renk", kat.renk);
-        dugme.textContent = kat.emoji + " " + kat.ad;
-        dugme.title = gizliKategoriler.has(k) ? "Göster" : "Takvimde gizle";
-        dugme.onclick = () => {
-            if (gizliKategoriler.has(k)) gizliKategoriler.delete(k);
-            else gizliKategoriler.add(k);
-            ciz();
-        };
-        kap.appendChild(dugme);
+    if (!kap.children.length) {
+        for (const k in KATEGORILER) {
+            const kat = KATEGORILER[k];
+            const dugme = document.createElement("button");
+            dugme.dataset.tur = k;
+            dugme.style.setProperty("--renk", kat.renk);
+            dugme.textContent = kat.emoji + " " + kat.ad;
+            dugme.onclick = () => {
+                if (gizliKategoriler.has(k)) gizliKategoriler.delete(k);
+                else gizliKategoriler.add(k);
+                ciz();
+            };
+            kap.appendChild(dugme);
+        }
+        kap.addEventListener("scroll", filtreKaymaIsareti, { passive: true });
+        window.addEventListener("resize", filtreKaymaIsareti);
+        filtreKaymaIsareti();
     }
+    for (const dugme of kap.children) {
+        const kapali = gizliKategoriler.has(dugme.dataset.tur);
+        dugme.className = "filtre-cip" + (kapali ? " kapali" : "");
+        dugme.title = kapali ? "Göster" : "Takvimde gizle";
+        dugme.setAttribute("aria-pressed", String(!kapali));
+    }
+}
+
+// Telefonda süzgeç yana kayar; devamı olan kenar solarak belli edilir.
+function filtreKaymaIsareti() {
+    const kap = document.getElementById("filtreListe");
+    kap.classList.toggle("solda-var", kap.scrollLeft > 4);
+    kap.classList.toggle("sagda-var", kap.scrollWidth - kap.clientWidth - kap.scrollLeft > 4);
 }
 
 // ---------- İstatistik paneli ----------
@@ -533,6 +569,7 @@ function takvimCiz() {
     const anahtar = bakilanAnahtar();
     const pzt = haftaBaslangici(bakilanTarih());
     const bugunMetni = new Date().toDateString();
+    cizilenGun = bugunMetni;
     const kutu = document.getElementById("takvimKutu");
     const eskiKaydirma = ilkCizim ? null : kutu.scrollTop;
 
@@ -610,7 +647,15 @@ function takvimCiz() {
     }
 
     kutu.scrollTop = eskiKaydirma !== null ? eskiKaydirma : 7 * SAAT_YUKSEKLIK - 6;
+    if (ilkCizim) buguneKaydir();
     ilkCizim = false;
+}
+
+// Dar ekranda hafta yana taşar: açılışta ve "Bugün" deyince bugünün sütunu görünsün.
+function buguneKaydir() {
+    const kutu = document.getElementById("takvimKutu");
+    const sutun = kutu.querySelector(".gun-sutunu.bugun");
+    if (sutun) kutu.scrollLeft += sutun.getBoundingClientRect().left - kutu.getBoundingClientRect().left - 55;
 }
 
 function blokElemaniYap(b, yer, anahtar) {
@@ -619,7 +664,7 @@ function blokElemaniYap(b, yer, anahtar) {
     const kat = KATEGORILER[b.kategori] || KATEGORILER.genel;
 
     const el = document.createElement("div");
-    el.className = "blok" + (b.tamam ? " tamam" : "");
+    el.className = "blok" + (b.tamam ? " tamam" : "") + (bitDak - basDak < 60 ? " alcak" : "");
     el.dataset.id = b.id;
 
     // KLAVYE ERİŞİMİ.
@@ -650,7 +695,7 @@ function blokElemaniYap(b, yer, anahtar) {
     const kisa = (bitDak - basDak) < 45;
     el.innerHTML =
         (kisa ? "" : "<span class='blok-saat'>" + b.bas + "–" + b.bit +
-            (b.tekrarli ? " 🔁" : "") + (b.not ? " 📄" : "") + "</span>") +
+            "<span class='blok-isaret'>" + (b.tekrarli ? " 🔁" : "") + (b.not ? " 📄" : "") + "</span></span>") +
         "<span class='blok-ad'>" + kat.emoji + " " + esc(b.metin) +
             (kisa ? (b.tekrarli ? " 🔁" : "") + (b.not ? " 📄" : "") : "") + "</span>";
 
@@ -1050,9 +1095,17 @@ for (const cip of document.querySelectorAll(".enerji")) {
 }
 
 document.getElementById("checkinBtn").onclick = checkinAc;
+document.getElementById("bugunPlanBtn").onclick = checkinAc;
 document.getElementById("checkinGec").onclick = () => {
     checkinKaydet();
     checkinKaplama.classList.add("gizli");
+    gunSeridiCiz();
+};
+// Satırı kapatmak, penceredeki "Bugün geç" ile aynı şeydir: yarın yeniden sorulur.
+document.getElementById("bugunPlanKapat").onclick = () => {
+    planSeridiKapali = true;
+    checkinKaydet();
+    gunSeridiCiz();
 };
 checkinKaplama.onclick = (e) => { if (e.target === checkinKaplama) checkinKaplama.classList.add("gizli"); };
 
@@ -1168,8 +1221,9 @@ function bildirimDugmesiGuncelle() {
     if (!("Notification" in window)) { dugme.style.display = "none"; return; }
     const kapali = depoOku("bildirimKapali") === "1";
     const acik = Notification.permission === "granted" && !kapali;
-    dugme.textContent = acik ? "🔔" : "🔕";
-    dugme.title = acik ? "Hatırlatmalar açık (kapatmak için tıkla)"
+    dugme.innerHTML = simge(acik ? "zil" : "zil-kapali") + "<span>Hatırlatma</span>";
+    dugme.setAttribute("aria-pressed", String(acik));
+    dugme.title = acik ? "Hatırlatmalar açık (kapatmak için dokun)"
                        : "Hatırlatmaları aç: blok başlamadan haber veririm";
 }
 
@@ -1877,9 +1931,12 @@ function temaUygula() {
     document.body.classList.toggle("acik", acik);
     const btn = document.getElementById("temaBtn");
     if (btn) {
-        btn.textContent = acik ? "🌙" : "☀️🌙";
+        btn.innerHTML = simge(acik ? "ay" : "gunes") + "<span>" + (acik ? "Koyu" : "Açık") + "</span>";
         btn.title = acik ? "Koyu temaya geç" : "Açık temaya geç";
     }
+    // Telefonun üst çubuğu da temanın zemin renginde olsun
+    const cubuk = document.querySelector('meta[name="theme-color"]');
+    if (cubuk) cubuk.content = acik ? "#eef1f8" : "#0f1220";
     const sec = document.getElementById("aTemaKip");
     if (sec) sec.value = kip;
 }
@@ -1922,7 +1979,10 @@ document.getElementById("temaBtn").onclick = () => {
 };
 
 function gorunumDugmesiGuncelle() {
-    document.getElementById("gorunumBtn").textContent = gorunum === "bugun" ? "🗓️ Hafta" : "📋 Bugün";
+    const btn = document.getElementById("gorunumBtn");
+    const tekGun = gorunum === "bugun";
+    btn.innerHTML = simge(tekGun ? "hafta" : "gun") + "<span>" + (tekGun ? "Hafta" : "Tek gün") + "</span>";
+    btn.title = tekGun ? "Bütün haftayı göster" : "Yalnız bugünü göster";
 }
 
 document.getElementById("gorunumBtn").onclick = () => {
@@ -1936,14 +1996,24 @@ document.getElementById("gorunumBtn").onclick = () => {
 // ---------- Üst düğmeler ----------
 document.getElementById("oncekiHafta").onclick = () => { haftaKaydirma--; ciz(); };
 document.getElementById("sonrakiHafta").onclick = () => { haftaKaydirma++; ciz(); };
-document.getElementById("buHafta").onclick = () => { haftaKaydirma = 0; ciz(); };
+document.getElementById("buHafta").onclick = () => { haftaKaydirma = 0; ciz(); buguneKaydir(); };
 document.getElementById("yeniBlokBtn").onclick = () => pencereAc(null, (new Date().getDay() + 6) % 7, "16:00", "17:00");
-document.getElementById("ornekBtn").onclick = () => {
-    if (confirm("Örnek bir lise haftalık programı yüklensin mi? (Sonra istediğin gibi değiştirirsin)")) {
-        ornekProgramYukle();
-        ciz();
-    }
+document.getElementById("ornekBtn").onclick = ornekSor;
+document.getElementById("ornekAyarBtn").onclick = () => {
+    if (ornekSor()) ayarlarKaplama.classList.add("gizli");
 };
+function ornekSor() {
+    tazele();
+    // Dolu programın üstüne ikinci program binmesin: sihirbazdaki kuralın aynısı.
+    const dolu = veri.tekrarlayan.length > 0;
+    if (!confirm(dolu
+        ? "Her hafta tekrarlayan programın silinip yerine örnek lise programı kurulsun mu?"
+        : "Örnek bir lise haftalık programı yüklensin mi? (Sonra istediğin gibi değiştirirsin)")) return false;
+    if (dolu) tekrarlayanTemizle();
+    ornekProgramYukle();
+    ciz();
+    return true;
+}
 
 // ---------- Ana çizim ----------
 function ciz() {
@@ -2010,18 +2080,26 @@ window.addEventListener("storage", (e) => {
 });
 // Arka planda dondurulan ya da geri tuşuyla dönülen sekmeye storage olayı
 // gelmeyebilir; öne gelince ayrıca bakılır.
-document.addEventListener("visibilitychange", () => { if (!document.hidden) tazele(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { tazele(); dakikaIsi(); } });
 window.addEventListener("pageshow", () => tazele());
 window.addEventListener("focus", () => tazele());
 
-// Şimdi çizgisi her dakika yerini güncellesin
-setInterval(() => {
-    const cizgi = document.querySelector(".simdi-cizgi");
-    if (cizgi) {
-        const s = new Date();
-        cizgi.style.top = ((s.getHours() * 60 + s.getMinutes()) / 60 * SAAT_YUKSEKLIK) + "px";
+// Şimdi çizgisi her dakika yerini güncellesin. Sekme gizliyken çizilmez;
+// öne gelince (yukarıda) hemen yerine oturur. Gün değiştiyse takvim yenilenir.
+// Hatırlatma zamanlayıcısı ayrıdır ve gizliyken de çalışır: işi zaten odur.
+function dakikaIsi() {
+    if (document.hidden) return;
+    const s = new Date();
+    if (s.toDateString() !== cizilenGun) {
+        planSeridiKapali = false;
+        cizimBorcu = true;
+        cizimBorcunuOde();
+        return;
     }
-}, 60000);
+    const cizgi = document.querySelector(".simdi-cizgi");
+    if (cizgi) cizgi.style.top = ((s.getHours() * 60 + s.getMinutes()) / 60 * SAAT_YUKSEKLIK) + "px";
+}
+setInterval(dakikaIsi, 60000);
 
 // Başlangıç
 // Uyarı kancasını yukle()'den ÖNCE tak. Ayrıca arayuz.js'in 26. satırı
@@ -2036,8 +2114,3 @@ bildirimDugmesiGuncelle();
 temaUygula();
 gorunumDugmesiGuncelle();
 ciz();
-
-// Gün içinde ilk açılışsa günlük karşılamayı göster
-if (!checkinYapildiMi()) {
-    setTimeout(checkinAc, 600);
-}

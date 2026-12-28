@@ -50,6 +50,9 @@
            Ornek: bekle: function () { return !!document.querySelector('.sonuc'); }
            Verilmezse davranis degismez (dogrudan gosterilir). */
         bekle: null,
+        /* K-136 (28.12.2026): false verilirse şerit HİÇ kendiliğinden çıkmaz,
+           zamanlayıcı da kurulmaz; yalnız kalıcı düğmeye dokununca kurulur. */
+        kendiliginden: true,
         iosMetin: 'Safari’de paylaş düğmesine (kutudan çıkan ok) dokunun, ' +
                   'sonra “Ana Ekrana Ekle” deyin.',
         digerMetin: 'Tarayıcı menüsünü açın ve “Uygulamayı yükle” ya da ' +
@@ -436,6 +439,15 @@
                serit susabilir, kapi susmaz. */
             kuruluMu().then(function (k) { if (!k) kaliciKapi(); });
 
+            if (A.kendiliginden === false) {
+                window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); olay = e; });
+                window.addEventListener('appinstalled', function () {
+                    kapat(false);
+                    var k = document.querySelector('.kurulum-kapi'); if (k) k.remove();
+                });
+                return;
+            }
+
             if (ertelendiMi()) return;
 
             window.addEventListener('beforeinstallprompt', function (e) {
@@ -496,6 +508,8 @@
                 return true;
             }
             serit = null;
+            /* Kullanıcı düğmeye zaten dokundu: tarayıcının kendi sorusu varken ikinci bir şerit çıkmaz. */
+            if (A.kendiliginden === false && olay) { var o = olay; olay = null; o.prompt(); return true; }
             goster(!!olay);
             return true;
         };

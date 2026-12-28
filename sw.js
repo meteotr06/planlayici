@@ -19,7 +19,7 @@ const tazeAl = async (k, u) => {
 // Uygulamayı çevrimdışı da çalıştırır: dosyaları önbelleğe alır.
 // Yeni sürüm çıkarınca SURUM'u artır ki herkese taze dosyalar gitsin.
 
-const SURUM = "planlayici-v31";
+const SURUM = "planlayici-v32";
 /* ONBELLEK ADI ONEKI -- YALNIZ KENDI ONBELLEKLERIMIZI SILIYORUZ.
 
    `caches` (CacheStorage) KOKEN basinadir, kapsam basina DEGIL.
@@ -146,6 +146,19 @@ self.addEventListener("activate", (olay) => {
 
    NOT: SURUM ve yukaridaki DOSYALAR listesi bilerek ELLENMEDI --
    surum damgasini artirmak yayin adimi, merkeze ait. */
+/* ZAYIF INTERNET (28.12.2026). Internet kopuk degil ama cevap gelmiyorsa
+   sayfa SURESIZ bekliyordu: kurulu uygulama bos ekranda kaliyordu.
+   Simdi 2,5 saniyede gelmezse eldeki kopya acilir; ag cevabi gelince
+   onbellek arkada yine tazelenir. Elde kopya yoksa beklemeye devam. */
+const BEKLEME_MS = 2500;
+function gecikirse(olay, ag, yedek) {
+  olay.waitUntil(ag.then(() => {}, () => {}));
+  return new Promise((ver, hata) => {
+    const z = setTimeout(() => yedek().then((y) => { if (y) ver(y); }, () => {}), BEKLEME_MS);
+    ag.then((y) => { clearTimeout(z); ver(y); }, (h) => { clearTimeout(z); hata(h); });
+  });
+}
+
 self.addEventListener("fetch", (olay) => {
     const istek = olay.request;
 
@@ -156,7 +169,16 @@ self.addEventListener("fetch", (olay) => {
     if (adres.origin !== self.location.origin) return;   // dis kaynaklara hic dokunma
 
     // KURAL 2
-    olay.respondWith(
+    /* DAMGALI DOSYA ("?v=NN") degismez: eldeki kopya hemen verilir. */
+    if (/^\?v=\d+$/.test(adres.search)) {
+        olay.respondWith(caches.match(istek).then((y) => y || fetch(istek).then((c) => {
+            if (c && c.ok) { const k = c.clone(); caches.open(SURUM).then((o) => o.put(istek, k)).catch(() => {}); }
+            return c;
+        })));
+        return;
+    }
+
+    olay.respondWith(gecikirse(olay,
         fetch(istek)
             .then((yanit) => {
                 // KURAL 4: bozuk cevabi onbellege yazma
@@ -185,6 +207,7 @@ self.addEventListener("fetch", (olay) => {
                     if (istek.mode === "navigate") return caches.match("./index.html");
                     return new Response("", { status: 504, statusText: "Baglanti yok" });
                 });
-            }))
-    );
+            })),
+        () => caches.match(istek).then((y) => y || (istek.mode === "navigate" ? caches.match("./index.html") : undefined))
+    ));
 });

@@ -11,44 +11,75 @@
     <link rel="apple-touch-icon" href="ikon-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="stylesheet" href="stil.css?v=31" />
+    <link rel="stylesheet" href="stil.css?v=32" />
 </head>
 <body>
+    <!-- Üst araçların çizgi simgeleri. arayuz.js aynı simgeleri simge("ad") ile çağırır. -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="s-sol" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+        <symbol id="s-sag" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+        <symbol id="s-arti" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="s-kapat" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+        <symbol id="s-gun" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8 3v4M16 3v4"/><path d="M10.5 13.5h3v3h-3z"/></symbol>
+        <symbol id="s-hafta" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8 3v4M16 3v4M9.3 10v10M14.7 10v10"/></symbol>
+        <symbol id="s-planla" viewBox="0 0 24 24"><path d="M4 6.5L5.6 8 8.5 5M4 12.5L5.6 14l2.9-3M4 18.5L5.6 20l2.9-3M12 6.5h8M12 12.5h8M12 18.5h8"/></symbol>
+        <symbol id="s-zil" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></symbol>
+        <symbol id="s-zil-kapali" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4M4 3.5l16 16"/></symbol>
+        <symbol id="s-ay" viewBox="0 0 24 24"><path d="M20 14.3A8.4 8.4 0 1 1 9.7 4a6.8 6.8 0 0 0 10.3 10.3z"/></symbol>
+        <symbol id="s-gunes" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3L7 7M17 17l1.7 1.7M5.3 18.7L7 17M17 7l1.7-1.7"/></symbol>
+        <symbol id="s-ayar" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+        <symbol id="s-mikrofon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+        <symbol id="s-simsek" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></symbol>
+    </svg>
+
     <header>
         <h1>📅 Haftalık <span>Planlayıcı</span></h1>
+        <button id="yeniBlokBtn" class="birincil"><svg class="simge" aria-hidden="true"><use href="#s-arti"/></svg>Blok ekle</button>
         <div class="hafta-gezinti">
-            <button id="oncekiHafta" title="Önceki hafta">◀</button>
+            <button id="oncekiHafta" title="Önceki hafta" aria-label="Önceki hafta"><svg class="simge" aria-hidden="true"><use href="#s-sol"/></svg></button>
             <span id="haftaEtiketi"></span>
-            <button id="sonrakiHafta" title="Sonraki hafta">▶</button>
+            <button id="sonrakiHafta" title="Sonraki hafta" aria-label="Sonraki hafta"><svg class="simge" aria-hidden="true"><use href="#s-sag"/></svg></button>
             <button id="buHafta">Bugün</button>
         </div>
-        <div class="sag-grup">
-            <span id="anaSayac" title="En yakın hedefe kalan gün"></span>
-            <span id="seviye" title="Seviyen — blok bitir, odaklan, soru çöz: XP kazan"></span>
-            <span id="seri" title="Seri: üst üste kaç gün iş bitirdin"></span>
+        <!-- Görünüm, hatırlatma ve tema düğmelerinin içini arayuz.js yazar -->
+        <div class="araclar" role="group" aria-label="Araçlar">
+            <button id="gorunumBtn"></button>
+            <button id="checkinBtn" title="Bugün ne yapacaksın? Yaz, boş saatlerine yerleştireyim"><svg class="simge" aria-hidden="true"><use href="#s-planla"/></svg><span>Planla</span></button>
+            <button id="bildirimBtn"></button>
+            <button id="temaBtn"></button>
+            <button id="ayarlarBtn" title="Ayarlar"><svg class="simge" aria-hidden="true"><use href="#s-ayar"/></svg><span>Ayarlar</span></button>
+        </div>
+        <div class="durum-satiri">
             <span id="ozet"></span>
-            <button id="ayarlarBtn" class="ikincil" title="Ayarlar">⚙️</button>
-            <button id="gorunumBtn" class="ikincil" title="Bugün / hafta görünümü"></button>
-            <button id="temaBtn" class="ikincil" title="Açık / koyu tema"></button>
-            <button id="checkinBtn" class="ikincil" title="Günlük planlama: bugün ne yapacaksın?">☀️</button>
-            <button id="bildirimBtn" class="ikincil" title="Blok başlamadan hatırlatma"></button>
-            <button id="ornekBtn" class="ikincil">🏫 Örnek program</button>
-            <button id="yeniBlokBtn" class="birincil">＋ Blok Ekle</button>
+            <span id="seri" title="Seri: üst üste kaç gün iş bitirdin"></span>
+            <span id="seviye" title="Seviyen: blok bitir, odaklan, soru çöz, XP kazan"></span>
+            <span id="anaSayac" title="En yakın hedefe kalan gün"></span>
         </div>
     </header>
 
     <!-- Hızlı ekleme: tek satır yaz, gerisini uygulama anlasın -->
     <div class="hizli-serit">
-        <span class="hizli-simge">⚡</span>
+        <span class="hizli-simge"><svg class="simge" aria-hidden="true"><use href="#s-simsek"/></svg></span>
         <input id="hizliGiris" type="text" list="hizliOneriler"
-               placeholder="Hızlı ekle — yaz ve Enter'a bas: &quot;salı 16-17 matematik&quot; · &quot;her cuma 19 spor&quot; · &quot;yarın 20 ödev&quot;" />
+               placeholder="ör. salı 16-17 matematik" aria-label="Hızlı ekle" autocomplete="off" enterkeyhint="done"
+               title="Örnekler: salı 16-17 matematik · her cuma 19 spor · yarın 20 ödev" />
         <datalist id="hizliOneriler"></datalist>
-        <button id="mikrofonBtn" class="ikincil" title="Sesle söyle: yarın 16 matematik">🎤</button>
+        <button id="mikrofonBtn" class="ikincil" title="Sesle söyle: yarın 16 matematik" aria-label="Sesle söyle"><svg class="simge" aria-hidden="true"><use href="#s-mikrofon"/></svg></button>
         <button id="hizliEkleBtn" class="birincil">Ekle</button>
     </div>
 
-    <!-- Kategori filtresi: tıklayınca takvimde gizle/göster -->
-    <div id="filtreListe" class="filtre-serit"></div>
+    <!-- Kategori filtresi: dokununca takvimde gizle/göster -->
+    <div class="takvim-ustu">
+        <div id="filtreListe" class="filtre-serit" role="group" aria-label="Türleri göster ya da gizle"></div>
+        <!-- Kendiliğinden pencere açılmaz: bugün planlanmadıysa bu satır, plan boşsa örnek program önerisi görünür -->
+        <div id="gunSeridi" class="gun-seridi" hidden>
+            <div id="bugunPlan" class="bugun-plan">
+                <button id="bugunPlanBtn"><svg class="simge" aria-hidden="true"><use href="#s-planla"/></svg>Bugünü planla</button>
+                <button id="bugunPlanKapat" title="Bugün gösterme" aria-label="Bugün gösterme"><svg class="simge" aria-hidden="true"><use href="#s-kapat"/></svg></button>
+            </div>
+            <button id="ornekBtn" class="ikincil">Örnek program</button>
+        </div>
+    </div>
 
     <div class="govde">
         <!-- Saat saat haftalık takvim -->
@@ -63,7 +94,7 @@
                 <div id="asistanListe"></div>
                 <div id="sohbetKutu" class="sohbet-kutu"></div>
                 <div class="ekle-mini">
-                    <input id="sohbetGiris" type="text" placeholder="Asistana sor: bugün ne var? · yarın 16 matematik ekle" />
+                    <input id="sohbetGiris" type="text" placeholder="Asistana sor: bugün ne var?" title="Örnekler: bugün ne var? · yarın 16 matematik ekle" />
                     <button id="sohbetGonder" class="birincil">➤</button>
                 </div>
                 <button id="sihirbazBtn" class="birincil">🪄 Bana program hazırla</button>
@@ -178,18 +209,21 @@
                 </div>
                 <button id="icsBtn" class="ikincil" title="Google Takvim ve telefon takvimine aktarılabilir dosya">📅 Takvime aktar (.ics)</button>
             </section>
+
+            <!-- Ayni adreste alti uygulama var; birbirlerini tanitsinlar -->
+            <nav class="diger-uyg" aria-label="Diğer uygulamalar">
+                <h2>Diğer ücretsiz uygulamalarım</h2>
+                <a href="../hesap/"><b>Hesap Araçları</b><span>Net maaş, kredi, kira, KDV — 35 araç</span></a>
+                <a href="../mobil/"><b>Hava Durumu</b><span>Saatlik ve 7 günlük</span></a>
+                <a href="../kur-pusulasi/"><b>Kur Pusulası</b><span>Döviz, altın ve tahmin</span></a>
+                <a href="../goz-molasi/"><b>Göz Molası</b><span>Ekran başında göz yorgunluğuna</span></a>
+                <a href="../muhasebe/"><b>Muhasebe</b><span>Gelir, gider, kasa ve cari</span></a>
+            </nav>
+
+            <!-- Kurulum düğmesi buraya gelir (kurulum.js) -->
+            <div data-kurulum-yeri></div>
         </aside>
     </div>
-
-    <!-- Ayni adreste alti uygulama var; birbirlerini tanitsinlar -->
-    <nav class="diger-uyg" aria-label="Diğer uygulamalar">
-        <h2>Diğer ücretsiz uygulamalarım</h2>
-        <a href="../hesap/"><b>Hesap Araçları</b><span>Net maaş, kredi, kira, KDV — 35 araç</span></a>
-        <a href="../mobil/"><b>Hava Durumu</b><span>Saatlik ve 7 günlük</span></a>
-        <a href="../kur-pusulasi/"><b>Kur Pusulası</b><span>Döviz, altın ve tahmin</span></a>
-        <a href="../goz-molasi/"><b>Göz Molası</b><span>Ekran başında göz yorgunluğuna</span></a>
-        <a href="../muhasebe/"><b>Muhasebe</b><span>Gelir, gider, kasa ve cari</span></a>
-    </nav>
 
     <!-- Blok ekleme / düzenleme penceresi -->
     <div id="kaplama" class="kaplama gizli">
@@ -199,7 +233,7 @@
                 <input id="mBaslik" type="text" placeholder="ör. Matematik dersi" />
             </label>
             <div class="satir">
-                <label class="alan">Gün
+                <label class="alan genis">Gün
                     <select id="mGun">
                         <option value="0">Pazartesi</option>
                         <option value="1">Salı</option>
@@ -252,7 +286,7 @@
             <h3>🪄 Program Sihirbazı</h3>
             <p class="pencere-not">Birkaç soruya cevap ver, sana dengeli bir haftalık program kurayım. Sonra her şeyi elle değiştirebilirsin.</p>
             <div class="sablonlar">
-                <span class="sablon-baslik">Ya da tek tıkla hazır plan seç:</span>
+                <span class="sablon-baslik">Ya da tek dokunuşla hazır plan seç:</span>
                 <div class="sablon-dugmeler">
                     <button type="button" class="ikincil sablon" data-tur="okul">🏫 Okul haftası</button>
                     <button type="button" class="ikincil sablon" data-tur="sinav">📝 Sınav haftası</button>
@@ -336,7 +370,7 @@
                     <input id="aMolaDk" type="text" inputmode="numeric" />
                 </label>
             </div>
-            <label class="alan">🧱 Boş saate tıklayınca eklenen blok süresi
+            <label class="alan">🧱 Boş saate dokununca eklenen blok süresi
                 <select id="aVarsayilanSure">
                     <option value="30">30 dakika</option>
                     <option value="45">45 dakika</option>
@@ -363,7 +397,7 @@
                 </select>
             </label>
             <label class="tekrar-kutu"><input id="aSes" type="checkbox" />🔊 Pomodoro bitiş sesi çalsın</label>
-            <div class="panel-bos">Tema (☀️🌙), görünüm (📋/🗓️) ve bildirim (🔔) ayarları üst bardaki düğmelerde.</div>
+            <button id="ornekAyarBtn" class="ikincil">Örnek programı yükle</button>
             <button id="aVeriSil" class="tehlike">🗑️ Tüm verileri sıfırla</button>
             <div class="dugmeler">
                 <span class="bosluk"></span>
@@ -389,15 +423,15 @@
     </div>
 
     <!-- Önce çekirdek (mantık), sonra arayüz (görünüm) yüklenir -->
-    <script src="cekirdek.js?v=31"></script>
-    <script src="arayuz.js?v=31"></script>
+    <script src="cekirdek.js?v=32"></script>
+    <script src="arayuz.js?v=32"></script>
     <script>
         // Çevrimdışı çalışma (PWA): service worker'ı kaydet
         if ("serviceWorker" in navigator && location.protocol !== "file:") {
             navigator.serviceWorker.register("sw.js");
         }
     </script>
-<script src="guncelle.js?v=31"></script>
+<script src="guncelle.js?v=32"></script>
 <script>
 /* TESLIMAT: duzeltme KURULU ogrenciye iniyor mu?
    Olculdu: `skipWaiting` + `clients.claim` var ama
@@ -410,14 +444,14 @@
    girdigi her seyi siler. Serit cikar, basma karari onun. */
 try { new Guncelle({ dakika: 30, otomatik: false }); } catch (e) {}
 </script>
-<script src="kurulum.js?v=31"></script>
+<script src="kurulum.js?v=32"></script>
 <script>
 /* KURULUM DAVETI -- ortak modul: HESAP MAKINESI\ortak\kurulum.js
    Anahtar UYGULAMAYA OZEL: ortak anahtar olsaydi bir uygulamada
    "simdi degil" demek hepsini susturuoludu.
    Kayit SURELIDIR (7 gun) -- "kur, sil, bir daha indiremedim"
    hatasi kaydin sonsuz yasamasindan doguyordu. */
-try { new Kurulum({ anahtar: 'planlayici-kurulum-ertelendi' }); } catch (e) {}
+try { new Kurulum({ anahtar: 'planlayici-kurulum-ertelendi', kendiliginden: false, kapiMetni: 'Telefonuna ekle' }); } catch (e) {}
 </script>
 </body>
 </html>
