@@ -930,6 +930,10 @@ window.addEventListener("load", async function () {
     function acikPencereler() { return Array.prototype.map.call(UD.querySelectorAll(".kaplama:not(.gizli)"), function (k) { return k.id; }); }
     function esc() { UD.dispatchEvent(new U.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); }
     UD.querySelectorAll(".kaplama").forEach(function (k) { k.classList.add("gizli"); }); await tik();
+    /* DÜZEN DEĞİŞTİ (29.12.2026): bu üç düğme artık "Diğer" bölümünde duruyor.
+       Gizli düğmeye odak verilemez; kullanıcı gibi önce bölüm açılıyor.
+       Beklenen davranış (odak içeri, Esc, odak geri) AYNEN duruyor. */
+    UD.getElementById("sekmeDiger").click(); await tik();
     var acicilar = { kaplama: "yeniBlokBtn", sihirbazKaplama: "sihirbazBtn", checkinKaplama: "checkinBtn", ayarlarKaplama: "ayarlarBtn" };
     for (var pid in acicilar) {
       var dg = UD.getElementById(acicilar[pid]);
@@ -956,6 +960,7 @@ window.addEventListener("load", async function () {
 
     // g) dar ekran: SIFIRDAN yüklenince yatay kaydırma yok (örnek programla dolu)
     U.confirm = function () { return true; };
+    UD.getElementById("sekmeHafta").click(); await tik();   // örnek program düğmesi plan ekranındaki boş kartta (29.12.2026)
     var ornek = UD.getElementById("ornekBtn"); if (ornek) ornek.click();
     var dar = [];
     for (var gi = 0, gen = [360, 375]; gi < gen.length; gi++) {
@@ -963,10 +968,45 @@ window.addEventListener("load", async function () {
       fu = await cerceve(uHtml + "<!-- " + gen[gi] + " -->"); fu.style.width = gen[gi] + "px"; fu.style.height = "640px";
       U = fu.contentWindow; UD = U.document; fu.srcdoc = uHtml + "<!-- " + gen[gi] + " yeniden -->";
       await new Promise(function (r) { fu.onload = r; }); U = fu.contentWindow; UD = U.document; await tik();
-      dar.push(gen[gi] + ": " + (UD.documentElement.scrollWidth - UD.documentElement.clientWidth) + " px taşma, " + UD.querySelectorAll(".blok").length + " blok");
+      /* Telefonda çizelge yerine gün akışı ve yedi günlük liste var (29.12.2026):
+         ".blok" yerine onların satırı sayılır, iki görünüm de ölçülür ve
+         sayfa BOŞKEN geçmiş sayılmasın diye satır sayısı da aranır. */
+      ["sekmeBugun", "sekmeHafta", "sekmeDiger"].forEach(function (b) {
+        UD.getElementById(b).click();
+        var g = UD.getElementById("govde");
+        dar.push([gen[gi], b, Math.max(UD.documentElement.scrollWidth - UD.documentElement.clientWidth, g.scrollWidth - g.clientWidth),
+          UD.querySelectorAll(b === "sekmeBugun" ? "#govde .is, #simdi strong" : b === "sekmeHafta" ? ".hg-serit i" : ".menu").length]);
+      });
     }
-    ol("arayüz: 360 ve 375 genişlikte sayfa yatay kaymıyor",
-       dar.every(function (s) { return / 0 px/.test(s) || /: 0 px/.test(s); }), dar.join(" · "));
+    ol("arayüz: 360 ve 375 genişlikte üç bölümde de yatay kayma yok, içerik dolu",
+       dar.length === 6 && dar.every(function (s) { return s[2] <= 0 && s[3] > 0; }), dar.map(function (s) { return s[0] + " " + s[1].slice(5) + " " + s[2] + " px/" + s[3]; }).join(" · "));
+
+    // h) YENİ DÜZEN (29.12.2026): ekleme yolu, önizleme, bakılan gün, geri al
+    var yaz = function (m) { var k = UD.getElementById("hizliGiris"); k.value = m; k.dispatchEvent(new U.Event("input")); };
+    var coz = function (m) { return U.sozuDuzelt(m); };
+    var konusma = [["salı saat 16'da dişçi", "salı 16 dişçi"], ["yarın 16 ile 17 arası matematik", "yarın 16-17 matematik"], ["cuma 9 buçukta koşu", "cuma 9:30 koşu"], ["saat al", "saat al"], ["salı 16-17 matematik", "salı 16-17 matematik"]];
+    ol("yeni düzen: konuşur gibi yazılan saat anlaşılıyor, saat olmayan söze dokunulmuyor",
+       konusma.every(function (k) { return coz(k[0]) === k[1]; }), konusma.map(function (k) { return coz(k[0]); }).join(" · "));
+    UD.getElementById("sekmeBugun").click();
+    var onceKayit = localStorage.getItem(KAYIT_ADI);
+    yaz("16:15-17 ONIZLEME");
+    ol("yeni düzen: önizleme nereye ekleneceğini yazıyor, kayda dokunmuyor",
+       /ONIZLEME/.test(UD.getElementById("onizleme").textContent) && /Bugün.*16:15–17:00/.test(UD.getElementById("onizleme").textContent) && localStorage.getItem(KAYIT_ADI) === onceKayit,
+       UD.getElementById("onizleme").textContent);
+    var bul = function (m) { var v = JSON.parse(localStorage.getItem(KAYIT_ADI)), y = null; for (var h in v.haftalar) v.haftalar[h].bloklar.forEach(function (b) { if (b.metin === m) y = { h: h, g: b.gun, t: !!b.tamam, id: b.id }; }); return y; };
+    var gunNo = function (n) { var t = new Date(); t.setDate(t.getDate() + n); return { h: haftaAnahtari(t), g: (t.getDay() + 6) % 7 }; };
+    UD.getElementById("sonrakiHafta").click(); UD.getElementById("sonrakiHafta").click();   // iki gün sonrası
+    yaz("20-21 BAKILAN"); UD.getElementById("hizliEkleBtn").click();
+    yaz("yarın 20-21 YARINKI"); UD.getElementById("hizliEkleBtn").click();
+    var g2 = gunNo(2), g1 = gunNo(1), b2 = bul("BAKILAN"), b1 = bul("YARINKI");
+    ol("yeni düzen: başka güne bakarken gün yazılmazsa o güne, yazılırsa yazılan güne ekleniyor",
+       b2 && b2.h === g2.h && b2.g === g2.g && b1 && b1.h === g1.h && b1.g === g1.g, JSON.stringify([b2, b1]));
+    var sat = UD.querySelector('.is[data-id="' + b2.id + '"] .tik input');
+    sat.click(); var isaretli = bul("BAKILAN").t;
+    UD.querySelector("#bildirim button").click();
+    ol("yeni düzen: Bitti işaretleniyor ve Geri al onu geri alıyor", isaretli === true && bul("BAKILAN").t === false);
+    ol("yeni düzen: ekranda resimli simge (emoji) yok",
+       !/\p{Extended_Pictographic}/u.test(UD.body.innerText.replace(/[©®™]/g, "")), (UD.body.innerText.match(/\p{Extended_Pictographic}/gu) || []).join(""));
     fu.remove();
   } catch (hata9) {
     ol("arayüz denetimi bölümü sonuna kadar koştu", false, String(hata9 && hata9.stack || hata9).slice(0, 300));

@@ -2,455 +2,441 @@
 <html lang="tr">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>Haftalık Planlayıcı</title>
-    <meta name="description" content="Saat saat haftalık ders ve aktivite planlayıcısı. Her hafta baştan!" />
-    <meta name="theme-color" content="#0f1220" />
+    <meta name="description" content="Haftalık ders ve iş planlayıcısı: işini yaz ya da söyle, gününe yerleşsin. Ücretsiz, kayıt yok, internetsiz de çalışır." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:site_name" content="Haftalık Planlayıcı" />
+    <meta property="og:title" content="Haftalık Planlayıcı" />
+    <meta property="og:description" content="İşini yaz ya da söyle, gününe yerleşsin. Ücretsiz, kayıt yok." />
+    <meta property="og:url" content="https://meteotr06.github.io/planlayici/" />
+    <meta property="og:image" content="https://meteotr06.github.io/kart/planlayici.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://meteotr06.github.io/kart/planlayici.jpg" />
+    <meta name="theme-color" content="#f5f4fd" />
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/png" href="ikon-192.png" />
     <link rel="apple-touch-icon" href="ikon-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="stylesheet" href="stil.css?v=32" />
+    <link rel="stylesheet" href="stil.css?v=33" />
 </head>
 <body>
-    <!-- Üst araçların çizgi simgeleri. arayuz.js aynı simgeleri simge("ad") ile çağırır. -->
+    <!-- Çizgi simgeler; arayuz.js aynı simgeleri simge("ad") ile çağırır. -->
     <svg width="0" height="0" style="position:absolute" aria-hidden="true">
         <symbol id="s-sol" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
         <symbol id="s-sag" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
         <symbol id="s-arti" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
         <symbol id="s-kapat" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
-        <symbol id="s-gun" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8 3v4M16 3v4"/><path d="M10.5 13.5h3v3h-3z"/></symbol>
-        <symbol id="s-hafta" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M8 3v4M16 3v4M9.3 10v10M14.7 10v10"/></symbol>
-        <symbol id="s-planla" viewBox="0 0 24 24"><path d="M4 6.5L5.6 8 8.5 5M4 12.5L5.6 14l2.9-3M4 18.5L5.6 20l2.9-3M12 6.5h8M12 12.5h8M12 18.5h8"/></symbol>
-        <symbol id="s-zil" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></symbol>
-        <symbol id="s-zil-kapali" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4M4 3.5l16 16"/></symbol>
-        <symbol id="s-ay" viewBox="0 0 24 24"><path d="M20 14.3A8.4 8.4 0 1 1 9.7 4a6.8 6.8 0 0 0 10.3 10.3z"/></symbol>
-        <symbol id="s-gunes" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3L7 7M17 17l1.7 1.7M5.3 18.7L7 17M17 7l1.7-1.7"/></symbol>
-        <symbol id="s-ayar" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+        <symbol id="s-tik" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+        <symbol id="s-gun" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/><path d="M8 14.5h8"/></symbol>
+        <symbol id="s-hafta" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4M9.3 10v10M14.7 10v10"/></symbol>
+        <symbol id="s-diger" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></symbol>
         <symbol id="s-mikrofon" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
-        <symbol id="s-simsek" viewBox="0 0 24 24"><path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/></symbol>
+        <symbol id="s-tekrar" viewBox="0 0 24 24"><path d="M5 11a6.5 6.5 0 0 1 11.5-3.5L19 10M19 5v5h-5M19 13a6.5 6.5 0 0 1-11.5 3.5L5 14M5 19v-5h5"/></symbol>
+        <symbol id="s-planla" viewBox="0 0 24 24"><path d="M4 6.5L5.6 8 8.5 5M4 12.5L5.6 14l2.9-3M4 18.5L5.6 20l2.9-3M12 6.5h8M12 12.5h8M12 18.5h8"/></symbol>
+        <symbol id="s-hazir" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="9" rx="1.5"/><rect x="13" y="4" width="7" height="5" rx="1.5"/><rect x="4" y="15" width="7" height="5" rx="1.5"/><rect x="13" y="11" width="7" height="9" rx="1.5"/></symbol>
+        <symbol id="s-sohbet" viewBox="0 0 24 24"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-7l-5 4v-4H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5z"/><path d="M8 9.5h8M8 12.5h5"/></symbol>
+        <symbol id="s-hedef" viewBox="0 0 24 24"><path d="M6 21V4M6 5h11l-2.5 4L17 13H6"/></symbol>
+        <symbol id="s-soru" viewBox="0 0 24 24"><path d="M9 4L7 20M17 4l-2 16M4 9h16M3.5 15h16"/></symbol>
+        <symbol id="s-deneme" viewBox="0 0 24 24"><path d="M4 4v16h16M7.5 15.5l4-4.5 3 2.5L20 7"/></symbol>
+        <symbol id="s-konu" viewBox="0 0 24 24"><rect x="5" y="3.5" width="14" height="17" rx="2"/><path d="M8.5 9l1.5 1.5L12.5 8M8.5 15l1.5 1.5 2.5-2.5M15 9.5h1M15 15.5h1"/></symbol>
+        <symbol id="s-kaynak" viewBox="0 0 24 24"><path d="M5 4h4v16H5zM9 6h4v14H9zM13.5 6.5l3.8-1 3.2 13.5-3.8 1z"/></symbol>
+        <symbol id="s-aliskanlik" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M8.5 11.5l3 3L20 6"/></symbol>
+        <symbol id="s-gelisim" viewBox="0 0 24 24"><path d="M5 20v-6M10 20V9M15 20v-8M20 20V4"/></symbol>
+        <symbol id="s-zil" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/></symbol>
+        <symbol id="s-ay" viewBox="0 0 24 24"><path d="M20 14.3A8.4 8.4 0 1 1 9.7 4a6.8 6.8 0 0 0 10.3 10.3z"/></symbol>
+        <symbol id="s-goz" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+        <symbol id="s-yedek" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M4.5 19.5h15"/></symbol>
+        <symbol id="s-ayar" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+        <symbol id="s-uygulama" viewBox="0 0 24 24"><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="6.5" r="2.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></symbol>
+        <symbol id="s-k-ders" viewBox="0 0 24 24"><path d="M12 6.5C10 5 7 4.7 4 5v13c3-.3 6 0 8 1.5 2-1.5 5-1.8 8-1.5V5c-3-.3-6 0-8 1.5zM12 6.5v13"/></symbol>
+        <symbol id="s-k-is" viewBox="0 0 24 24"><rect x="3.5" y="8" width="17" height="11.5" rx="2"/><path d="M9 8V5.5h6V8M3.5 13h17"/></symbol>
+        <symbol id="s-k-etut" viewBox="0 0 24 24"><path d="M5 19l1-4L16.5 4.5l3 3L9 18z M14.5 6.5l3 3"/></symbol>
+        <symbol id="s-k-spor" viewBox="0 0 24 24"><path d="M7 8v8M4 10v4M17 8v8M20 10v4M7 12h10"/></symbol>
+        <symbol id="s-k-yemek" viewBox="0 0 24 24"><path d="M7 4v16M4.5 4v5a2.5 2.5 0 0 0 5 0V4M17 20V4c-2.5 1.5-3.5 4-3.5 8H17"/></symbol>
+        <symbol id="s-k-uyku" viewBox="0 0 24 24"><path d="M20 14.3A8.4 8.4 0 1 1 9.7 4a6.8 6.8 0 0 0 10.3 10.3z"/></symbol>
+        <symbol id="s-k-serbest" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14a4.2 4.2 0 0 0 7 0M9 9.5v.5M15 9.5v.5"/></symbol>
+        <symbol id="s-k-genel" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/></symbol>
     </svg>
 
     <header>
-        <h1>📅 Haftalık <span>Planlayıcı</span></h1>
-        <button id="yeniBlokBtn" class="birincil"><svg class="simge" aria-hidden="true"><use href="#s-arti"/></svg>Blok ekle</button>
-        <div class="hafta-gezinti">
-            <button id="oncekiHafta" title="Önceki hafta" aria-label="Önceki hafta"><svg class="simge" aria-hidden="true"><use href="#s-sol"/></svg></button>
-            <span id="haftaEtiketi"></span>
-            <button id="sonrakiHafta" title="Sonraki hafta" aria-label="Sonraki hafta"><svg class="simge" aria-hidden="true"><use href="#s-sag"/></svg></button>
-            <button id="buHafta">Bugün</button>
+        <h1>Haftalık Planlayıcı</h1>
+        <button type="button" id="geriBtn" aria-label="Diğer bölümüne dön" hidden><svg class="simge" aria-hidden="true"><use href="#s-sol"/></svg></button>
+        <div class="baslik">
+            <h2 id="haftaEtiketi" aria-live="polite"></h2>
+            <p id="ozet"></p>
         </div>
-        <!-- Görünüm, hatırlatma ve tema düğmelerinin içini arayuz.js yazar -->
-        <div class="araclar" role="group" aria-label="Araçlar">
-            <button id="gorunumBtn"></button>
-            <button id="checkinBtn" title="Bugün ne yapacaksın? Yaz, boş saatlerine yerleştireyim"><svg class="simge" aria-hidden="true"><use href="#s-planla"/></svg><span>Planla</span></button>
-            <button id="bildirimBtn"></button>
-            <button id="temaBtn"></button>
-            <button id="ayarlarBtn" title="Ayarlar"><svg class="simge" aria-hidden="true"><use href="#s-ayar"/></svg><span>Ayarlar</span></button>
-        </div>
-        <div class="durum-satiri">
-            <span id="ozet"></span>
-            <span id="seri" title="Seri: üst üste kaç gün iş bitirdin"></span>
-            <span id="seviye" title="Seviyen: blok bitir, odaklan, soru çöz, XP kazan"></span>
-            <span id="anaSayac" title="En yakın hedefe kalan gün"></span>
+        <button type="button" id="buHafta" class="ikincil" hidden>Bugün</button>
+        <div class="oklar">
+            <button type="button" id="oncekiHafta"><svg class="simge" aria-hidden="true"><use href="#s-sol"/></svg></button>
+            <button type="button" id="sonrakiHafta"><svg class="simge" aria-hidden="true"><use href="#s-sag"/></svg></button>
         </div>
     </header>
 
-    <!-- Hızlı ekleme: tek satır yaz, gerisini uygulama anlasın -->
-    <div class="hizli-serit">
-        <span class="hizli-simge"><svg class="simge" aria-hidden="true"><use href="#s-simsek"/></svg></span>
-        <input id="hizliGiris" type="text" list="hizliOneriler"
-               placeholder="ör. salı 16-17 matematik" aria-label="Hızlı ekle" autocomplete="off" enterkeyhint="done"
-               title="Örnekler: salı 16-17 matematik · her cuma 19 spor · yarın 20 ödev" />
-        <datalist id="hizliOneriler"></datalist>
-        <button id="mikrofonBtn" class="ikincil" title="Sesle söyle: yarın 16 matematik" aria-label="Sesle söyle"><svg class="simge" aria-hidden="true"><use href="#s-mikrofon"/></svg></button>
-        <button id="hizliEkleBtn" class="birincil">Ekle</button>
-    </div>
+    <main id="govde">
+        <!-- Şimdi ne var, sırada ne var -->
+        <section id="simdi" aria-label="Şimdi" hidden></section>
+        <!-- Gün akışı, telefonda hafta listesi, bilgisayarda hafta çizelgesi -->
+        <section id="takvimKutu" class="takvim" aria-label="Plan">
+            <button type="button" id="gizliUyari" class="ikincil" hidden></button>
+            <div id="takvimIc"></div>
+        </section>
 
-    <!-- Kategori filtresi: dokununca takvimde gizle/göster -->
-    <div class="takvim-ustu">
-        <div id="filtreListe" class="filtre-serit" role="group" aria-label="Türleri göster ya da gizle"></div>
-        <!-- Kendiliğinden pencere açılmaz: bugün planlanmadıysa bu satır, plan boşsa örnek program önerisi görünür -->
-        <div id="gunSeridi" class="gun-seridi" hidden>
-            <div id="bugunPlan" class="bugun-plan">
-                <button id="bugunPlanBtn"><svg class="simge" aria-hidden="true"><use href="#s-planla"/></svg>Bugünü planla</button>
-                <button id="bugunPlanKapat" title="Bugün gösterme" aria-label="Bugün gösterme"><svg class="simge" aria-hidden="true"><use href="#s-kapat"/></svg></button>
-            </div>
-            <button id="ornekBtn" class="ikincil">Örnek program</button>
-        </div>
-    </div>
+        <aside id="yan" aria-label="Yan bilgiler">
+            <p id="anaSayac" hidden></p>
+            <section id="esnekPanel">
+                <h3>Boş vakitte</h3>
+                <div id="esnekListe"></div>
+                <div class="ekle-mini">
+                    <input id="esnekGiris" type="text" placeholder="Saati belli olmayan iş" aria-label="Boş vakitte yapılacak iş" />
+                    <button type="button" id="esnekEkleBtn" class="kucuk" aria-label="Boş vakitte listesine ekle"><svg class="simge" aria-hidden="true"><use href="#s-arti"/></svg></button>
+                </div>
+            </section>
+            <section id="haftaPanel">
+                <h3>Haftanın dağılımı</h3>
+                <div id="istatistikKutu"></div>
+            </section>
+        </aside>
 
-    <div class="govde">
-        <!-- Saat saat haftalık takvim -->
-        <main id="takvimKutu" class="takvim">
-            <div id="takvimIc" class="takvim-ic"></div>
-        </main>
-
-        <!-- Yan panel -->
-        <aside class="yan-panel">
-            <section class="panel asistan">
-                <h3>🤖 Asistan</h3>
+        <!-- Seyrek kullanılan her şey -->
+        <section id="diger" aria-label="Diğer" hidden>
+            <nav class="menuler" aria-label="Diğer bölümler">
+                <p id="basari"></p>
+                <h3>Planla</h3>
+                <div class="menu-grup">
+                    <button type="button" class="menu" id="checkinBtn"><svg class="simge" aria-hidden="true"><use href="#s-planla"/></svg><span>Günümü planla</span><small></small></button>
+                    <button type="button" class="menu" id="sihirbazBtn"><svg class="simge" aria-hidden="true"><use href="#s-hazir"/></svg><span>Hazır program kur</span><small></small></button>
+                    <button type="button" class="menu" data-sayfa="asistan"><svg class="simge" aria-hidden="true"><use href="#s-sohbet"/></svg><span>Asistana sor</span><small></small></button>
+                </div>
+                <h3>Takip et</h3>
+                <div class="menu-grup ikili">
+                    <button type="button" class="menu" data-sayfa="hedef"><svg class="simge" aria-hidden="true"><use href="#s-hedef"/></svg><span>Hedefler</span><small id="hedefOzet"></small></button>
+                    <button type="button" class="menu" data-sayfa="aliskanlik"><svg class="simge" aria-hidden="true"><use href="#s-aliskanlik"/></svg><span>Alışkanlıklar</span><small id="aliskanlikOzet"></small></button>
+                    <button type="button" class="menu" data-sayfa="soru"><svg class="simge" aria-hidden="true"><use href="#s-soru"/></svg><span>Soru sayacı</span><small id="soruOzet"></small></button>
+                    <button type="button" class="menu" data-sayfa="deneme"><svg class="simge" aria-hidden="true"><use href="#s-deneme"/></svg><span>Denemeler</span><small id="denemeOzet"></small></button>
+                    <button type="button" class="menu" data-sayfa="konu"><svg class="simge" aria-hidden="true"><use href="#s-konu"/></svg><span>Konular</span><small id="konuOzet"></small></button>
+                    <button type="button" class="menu" data-sayfa="kaynak"><svg class="simge" aria-hidden="true"><use href="#s-kaynak"/></svg><span>Kaynaklar</span><small id="kaynakOzet"></small></button>
+                    <button type="button" class="menu" data-sayfa="gelisim"><svg class="simge" aria-hidden="true"><use href="#s-gelisim"/></svg><span>Gelişim</span><small id="gelisimOzet"></small></button>
+                    <button type="button" class="menu" data-sayfa="tur"><svg class="simge" aria-hidden="true"><use href="#s-goz"/></svg><span>Görünen türler</span><small id="turOzet"></small></button>
+                </div>
+                <h3>Uygulama</h3>
+                <div class="menu-grup">
+                    <button type="button" class="menu anahtar" id="bildirimBtn"><svg class="simge" aria-hidden="true"><use href="#s-zil"/></svg><span>Hatırlatma</span><i class="salter" aria-hidden="true"></i></button>
+                    <button type="button" class="menu anahtar" id="temaBtn"><svg class="simge" aria-hidden="true"><use href="#s-ay"/></svg><span>Koyu görünüm</span><i class="salter" aria-hidden="true"></i></button>
+                    <button type="button" class="menu" data-sayfa="yedek"><svg class="simge" aria-hidden="true"><use href="#s-yedek"/></svg><span>Yedek ve takvime aktarma</span><small></small></button>
+                    <button type="button" class="menu" id="ayarlarBtn"><svg class="simge" aria-hidden="true"><use href="#s-ayar"/></svg><span>Ayarlar</span><small></small></button>
+                    <button type="button" class="menu" data-sayfa="uygulama"><svg class="simge" aria-hidden="true"><use href="#s-uygulama"/></svg><span>Diğer uygulamalarım</span><small></small></button>
+                </div>
+                <!-- Kurulum düğmesi buraya gelir (kurulum.js) -->
+                <div data-kurulum-yeri></div>
+            </nav>
+            <div class="sayfalar">
+            <section class="sayfa" data-ad="hedef" hidden>
+                <h2>Hedefler ve sınavlar</h2>
+                <div id="hedefListe"></div>
+                <div class="ekle-mini sar">
+                    <input id="hedefAd" type="text" placeholder="ör. Matematik sınavı" aria-label="Hedefin adı" />
+                    <input id="hedefTarih" type="date" aria-label="Hedefin tarihi" />
+                    <button type="button" id="hedefEkleBtn" class="birincil">Ekle</button>
+                </div>
+            </section>
+            <section class="sayfa" data-ad="aliskanlik" hidden>
+                <h2>Alışkanlıklar</h2>
+                <div id="aliskanlikListe"></div>
+                <div class="ekle-mini">
+                    <input id="aliskanlikGiris" type="text" placeholder="ör. Kitap oku" aria-label="Yeni alışkanlık" />
+                    <button type="button" id="aliskanlikEkleBtn" class="birincil">Ekle</button>
+                </div>
+            </section>
+            <section class="sayfa" data-ad="soru" hidden>
+                <h2>Soru sayacı</h2>
+                <div id="soruListe"></div>
+                <div class="ekle-mini">
+                    <input id="soruDersGiris" type="text" placeholder="Ders ekle (ör. matematik)" aria-label="Soru sayacına ders ekle" />
+                    <button type="button" id="soruDersEkleBtn" class="birincil">Ekle</button>
+                </div>
+            </section>
+            <section class="sayfa" data-ad="deneme" hidden>
+                <h2>Denemeler</h2>
+                <div id="denemeGrafikKap"></div>
+                <div id="denemeListe"></div>
+                <div class="form">
+                    <div class="ekle-mini">
+                        <input id="dAd" type="text" placeholder="Deneme adı" aria-label="Deneme adı" />
+                        <select id="dTur" aria-label="Sınav türü"><option>TYT</option><option>AYT</option><option>LGS</option></select>
+                    </div>
+                    <div class="ekle-mini">
+                        <input id="dDogru" type="text" placeholder="Doğru" aria-label="Doğru sayısı" inputmode="numeric" />
+                        <input id="dYanlis" type="text" placeholder="Yanlış" aria-label="Yanlış sayısı" inputmode="numeric" />
+                        <input id="dBos" type="text" placeholder="Boş" aria-label="Boş sayısı" inputmode="numeric" />
+                    </div>
+                    <div class="ekle-mini">
+                        <input id="dTarih" type="date" aria-label="Deneme tarihi" />
+                        <button type="button" id="denemeEkleBtn" class="birincil">Ekle</button>
+                    </div>
+                    <div class="ekle-mini">
+                        <input id="dHedefNet" type="text" placeholder="Hedef net" aria-label="Hedef net" inputmode="decimal" />
+                        <button type="button" id="hedefNetBtn" class="ikincil">Hedefi kaydet</button>
+                    </div>
+                </div>
+            </section>
+            <section class="sayfa" data-ad="konu" hidden>
+                <h2>Konu takibi</h2>
+                <p class="panel-bos">Konunun solundaki düğmeye dokun: görmedim, tekrar lazım, bitti.</p>
+                <div id="konuListe"></div>
+                <div class="ekle-mini sar">
+                    <input id="konuDersGiris" type="text" placeholder="Ders" aria-label="Konunun dersi" />
+                    <input id="konuAdGiris" type="text" placeholder="Konu (ör. Türev)" aria-label="Konunun adı" />
+                    <button type="button" id="konuEkleBtn" class="birincil">Ekle</button>
+                </div>
+            </section>
+            <section class="sayfa" data-ad="kaynak" hidden>
+                <h2>Kaynaklarım</h2>
+                <div id="kaynakListe"></div>
+                <div class="form">
+                    <div class="ekle-mini"><input id="kaynakAd" type="text" placeholder="Kitap ya da soru bankası" aria-label="Kaynak adı" /></div>
+                    <div class="ekle-mini">
+                        <input id="kaynakDers" type="text" placeholder="Ders" aria-label="Kaynağın dersi" />
+                        <input id="kaynakToplam" type="text" placeholder="Toplam soru" aria-label="Toplam soru ya da sayfa" inputmode="numeric" />
+                        <button type="button" id="kaynakEkleBtn" class="birincil">Ekle</button>
+                    </div>
+                </div>
+            </section>
+            <section class="sayfa" data-ad="gelisim" hidden>
+                <h2>Gelişim</h2>
+                <div id="xpKutu"></div>
+                <div id="isiHaritasi"></div>
+                <div id="icgoruKutu"></div>
+                <div id="rekorListe"></div>
+                <button type="button" id="karneBtn" class="ikincil">Haftalık karneni indir</button>
+            </section>
+            <section class="sayfa" data-ad="tur" hidden>
+                <h2>Görünen türler</h2>
+                <p class="panel-bos">Kapattığın tür planda gizlenir, silinmez.</p>
+                <div id="filtreListe" role="group" aria-label="Türleri göster ya da gizle"></div>
+            </section>
+            <section class="sayfa" data-ad="asistan" hidden>
+                <h2>Asistan</h2>
                 <div id="asistanListe"></div>
                 <div id="sohbetKutu" class="sohbet-kutu"></div>
                 <div class="ekle-mini">
-                    <input id="sohbetGiris" type="text" placeholder="Asistana sor: bugün ne var?" title="Örnekler: bugün ne var? · yarın 16 matematik ekle" />
-                    <button id="sohbetGonder" class="birincil">➤</button>
-                </div>
-                <button id="sihirbazBtn" class="birincil">🪄 Bana program hazırla</button>
-            </section>
-
-            <section class="panel">
-                <h3>📊 Bu Hafta</h3>
-                <div id="istatistikKutu"></div>
-            </section>
-
-            <details class="panel">
-                <summary>🔢 Soru Sayacı <span id="soruOzet" class="ozet-kucuk"></span></summary>
-                <div id="soruListe"></div>
-                <div class="ekle-mini">
-                    <input id="soruDersGiris" type="text" placeholder="Ders ekle (ör. matematik)" />
-                    <button id="soruDersEkleBtn" class="birincil">+</button>
-                </div>
-            </details>
-
-            <details class="panel">
-                <summary>📝 Denemeler <span id="denemeOzet" class="ozet-kucuk"></span></summary>
-                <div id="denemeGrafikKap"></div>
-                <div id="denemeListe"></div>
-                <div class="deneme-form">
-                    <div class="ekle-mini">
-                        <input id="dAd" type="text" placeholder="Deneme adı" />
-                        <select id="dTur"><option>TYT</option><option>AYT</option><option>LGS</option></select>
-                    </div>
-                    <div class="ekle-mini">
-                        <input id="dTarih" type="date" />
-                        <input id="dDogru" type="text" placeholder="D" title="Doğru" inputmode="numeric" />
-                        <input id="dYanlis" type="text" placeholder="Y" title="Yanlış" inputmode="numeric" />
-                        <input id="dBos" type="text" placeholder="B" title="Boş" inputmode="numeric" />
-                        <button id="denemeEkleBtn" class="birincil">+</button>
-                    </div>
-                    <div class="ekle-mini">
-                        <input id="dHedefNet" type="text" placeholder="Hedef net (grafik çizgisi)" inputmode="decimal" />
-                        <button id="hedefNetBtn" class="ikincil">Hedefi kaydet</button>
-                    </div>
-                </div>
-            </details>
-
-            <details class="panel">
-                <summary>📚 Konu Takibi <span id="konuOzet" class="ozet-kucuk"></span></summary>
-                <div class="panel-bos">Konuya tıkla: ⬜ görmedim → 🔁 tekrar lazım → ✅ bitti</div>
-                <div id="konuListe"></div>
-                <div class="ekle-mini">
-                    <input id="konuDersGiris" type="text" placeholder="Ders" />
-                    <input id="konuAdGiris" type="text" placeholder="Konu (ör. Türev)" />
-                    <button id="konuEkleBtn" class="birincil">+</button>
-                </div>
-            </details>
-
-            <details class="panel">
-                <summary>📖 Kaynaklarım <span id="kaynakOzet" class="ozet-kucuk"></span></summary>
-                <div id="kaynakListe"></div>
-                <div class="ekle-mini">
-                    <input id="kaynakAd" type="text" placeholder="Kaynak adı (ör. Karekök Mat.)" />
-                </div>
-                <div class="ekle-mini">
-                    <input id="kaynakDers" type="text" placeholder="Ders" />
-                    <input id="kaynakToplam" type="text" placeholder="Toplam soru/sayfa" inputmode="numeric" />
-                    <button id="kaynakEkleBtn" class="birincil">+</button>
-                </div>
-            </details>
-
-            <details class="panel">
-                <summary>✅ Alışkanlıklar <span id="aliskanlikOzet" class="ozet-kucuk"></span></summary>
-                <div id="aliskanlikListe"></div>
-                <div class="ekle-mini">
-                    <input id="aliskanlikGiris" type="text" placeholder="ör. Su iç, erken kalk, kitap oku" />
-                    <button id="aliskanlikEkleBtn" class="birincil">+</button>
-                </div>
-            </details>
-
-            <details class="panel">
-                <summary>🏆 Gelişim <span id="gelisimOzet" class="ozet-kucuk"></span></summary>
-                <div id="xpKutu"></div>
-                <div id="isiHaritasi"></div>
-                <div id="rekorListe"></div>
-                <button id="karneBtn" class="ikincil">📸 Haftalık karneni indir</button>
-            </details>
-
-            <section class="panel">
-                <h3>🎯 Hedefler &amp; Sınavlar</h3>
-                <div id="hedefListe"></div>
-                <div class="hedef-ekle">
-                    <input id="hedefAd" type="text" placeholder="ör. Matematik sınavı" />
-                    <div class="hedef-ekle-alt">
-                        <input id="hedefTarih" type="date" />
-                        <button id="hedefEkleBtn" class="birincil">+</button>
-                    </div>
+                    <input id="sohbetGiris" type="text" placeholder="ör. bugün ne var?" aria-label="Asistana sor" />
+                    <button type="button" id="sohbetGonder" class="birincil">Sor</button>
                 </div>
             </section>
-
-            <section class="panel">
-                <h3>🕓 Boş Vakitte</h3>
-                <div id="esnekListe"></div>
-                <div class="esnek-ekle">
-                    <input id="esnekGiris" type="text" placeholder="Fırsat olursa yapılacak..." />
-                    <button id="esnekEkleBtn" class="birincil">+</button>
-                </div>
+            <section class="sayfa" data-ad="yedek" hidden>
+                <h2>Yedek ve takvime aktarma</h2>
+                <p class="panel-bos">Planın yalnız bu cihazda durur. Yedek dosyasıyla başka cihaza taşıyabilirsin.</p>
+                <button type="button" id="yedekAlBtn" class="birincil">Yedek al</button>
+                <label class="ikincil dosya-dugme">Yedek yükle
+                    <input id="yedekYukleGiris" type="file" accept=".json" />
+                </label>
+                <button type="button" id="icsBtn" class="ikincil">Takvim dosyası indir (.ics)</button>
+                <p class="panel-bos">Takvim dosyasını Google Takvim ya da telefonunun takvimi açar.</p>
             </section>
-
-            <section class="panel">
-                <h3>💾 Yedek</h3>
-                <div class="yedek-satir">
-                    <button id="yedekAlBtn" class="ikincil">⬇ Yedek al</button>
-                    <label class="ikincil dosya-dugme">⬆ Yedek yükle
-                        <input id="yedekYukleGiris" type="file" accept=".json" />
-                    </label>
-                </div>
-                <button id="icsBtn" class="ikincil" title="Google Takvim ve telefon takvimine aktarılabilir dosya">📅 Takvime aktar (.ics)</button>
-            </section>
-
-            <!-- Ayni adreste alti uygulama var; birbirlerini tanitsinlar -->
-            <nav class="diger-uyg" aria-label="Diğer uygulamalar">
+            <section class="sayfa" data-ad="uygulama" hidden>
                 <h2>Diğer ücretsiz uygulamalarım</h2>
-                <a href="../hesap/"><b>Hesap Araçları</b><span>Net maaş, kredi, kira, KDV — 35 araç</span></a>
-                <a href="../mobil/"><b>Hava Durumu</b><span>Saatlik ve 7 günlük</span></a>
-                <a href="../kur-pusulasi/"><b>Kur Pusulası</b><span>Döviz, altın ve tahmin</span></a>
-                <a href="../goz-molasi/"><b>Göz Molası</b><span>Ekran başında göz yorgunluğuna</span></a>
-                <a href="../muhasebe/"><b>Muhasebe</b><span>Gelir, gider, kasa ve cari</span></a>
-            </nav>
+                <nav class="diger-uyg" aria-label="Diğer uygulamalar">
+                    <a href="../hesap/"><b>Hesap Araçları</b><span>Net maaş, kredi, kira, KDV: 35 araç</span></a>
+                    <a href="../mobil/"><b>Hava Durumu</b><span>Saatlik ve 7 günlük</span></a>
+                    <a href="../kur-pusulasi/"><b>Kur Pusulası</b><span>Döviz, altın ve tahmin</span></a>
+                    <a href="../goz-molasi/"><b>Göz Molası</b><span>Ekran başında göz yorgunluğuna</span></a>
+                    <a href="../muhasebe/"><b>Muhasebe</b><span>Gelir, gider, kasa ve cari</span></a>
+                </nav>
+            </section>
+            </div>
+        </section>
+    </main>
 
-            <!-- Kurulum düğmesi buraya gelir (kurulum.js) -->
-            <div data-kurulum-yeri></div>
-        </aside>
+    <!-- Hızlı ekleme: tek satır yaz ya da söyle, nereye gideceğini üstünde gör -->
+    <div class="hizli" role="search" aria-label="İş ekle">
+        <p id="onizleme" hidden></p>
+        <div class="hizli-serit">
+            <button type="button" id="yeniBlokBtn" aria-label="Ayrıntılı ekle" title="Ayrıntılı ekle"><svg class="simge" aria-hidden="true"><use href="#s-arti"/></svg></button>
+            <input id="hizliGiris" type="text" list="hizliOneriler" placeholder="salı 16-17 matematik" aria-label="Hızlı ekle"
+                   aria-describedby="onizleme" autocomplete="off" enterkeyhint="done" title="Örnekler: salı 16-17 matematik, her cuma 19 spor, yarın 20 ödev" />
+            <datalist id="hizliOneriler"></datalist>
+            <button type="button" id="mikrofonBtn" aria-label="Söyleyerek ekle" title="Söyleyerek ekle"><svg class="simge" aria-hidden="true"><use href="#s-mikrofon"/></svg></button>
+            <button type="button" id="hizliEkleBtn" class="birincil">Ekle</button>
+        </div>
     </div>
 
-    <!-- Blok ekleme / düzenleme penceresi -->
+    <nav class="sekmeler" aria-label="Bölümler">
+        <button type="button" id="sekmeBugun"><svg class="simge" aria-hidden="true"><use href="#s-gun"/></svg><span>Bugün</span></button>
+        <button type="button" id="sekmeHafta"><svg class="simge" aria-hidden="true"><use href="#s-hafta"/></svg><span>Hafta</span></button>
+        <button type="button" id="sekmeDiger"><svg class="simge" aria-hidden="true"><use href="#s-diger"/></svg><span>Diğer</span></button>
+    </nav>
+
+    <!-- İş ekleme / düzenleme -->
     <div id="kaplama" class="kaplama gizli">
-        <div class="pencere">
-            <h3 id="pencereBaslik">Yeni Blok</h3>
+        <div class="pencere" role="dialog" aria-modal="true" aria-labelledby="pencereBaslik">
+            <h2 id="pencereBaslik">Yeni iş</h2>
             <label class="alan">Ne yapacaksın?
-                <input id="mBaslik" type="text" placeholder="ör. Matematik dersi" />
+                <input id="mBaslik" type="text" placeholder="ör. Matematik dersi" enterkeyhint="done" />
             </label>
             <div class="satir">
-                <label class="alan genis">Gün
+                <label class="alan tam">Gün
                     <select id="mGun">
-                        <option value="0">Pazartesi</option>
-                        <option value="1">Salı</option>
-                        <option value="2">Çarşamba</option>
-                        <option value="3">Perşembe</option>
-                        <option value="4">Cuma</option>
-                        <option value="5">Cumartesi</option>
-                        <option value="6">Pazar</option>
+                        <option value="0">Pazartesi</option><option value="1">Salı</option><option value="2">Çarşamba</option><option value="3">Perşembe</option>
+                        <option value="4">Cuma</option><option value="5">Cumartesi</option><option value="6">Pazar</option>
                     </select>
                 </label>
-                <label class="alan">Başlangıç
-                    <input id="mBas" type="time" step="300" />
-                </label>
-                <label class="alan">Bitiş
-                    <input id="mBit" type="time" step="300" />
-                </label>
+                <label class="alan">Başlangıç<input id="mBas" type="time" step="300" /></label>
+                <label class="alan">Bitiş<input id="mBit" type="time" step="300" /></label>
             </div>
-            <div class="satir">
-                <label class="alan">Tür
-                    <select id="mKategori">
-                        <option value="ders">📚 Ders</option>
-                        <option value="is">💼 İş</option>
-                        <option value="etut">✍️ Çalışma / Ödev</option>
-                        <option value="spor">🏃 Spor</option>
-                        <option value="yemek">🍽️ Yemek</option>
-                        <option value="uyku">😴 Uyku</option>
-                        <option value="serbest">🎮 Serbest</option>
-                        <option value="genel">📝 Diğer</option>
-                    </select>
-                </label>
-                <label class="tekrar-kutu"><input id="mTekrar" type="checkbox" checked />🔁 Her hafta tekrarla</label>
-            </div>
-            <label class="alan">Not (isteğe bağlı)
-                <textarea id="mNot" rows="2" placeholder="ör. Sayfa 40-52 çözülecek, formüller tekrar edilecek"></textarea>
+            <label class="alan">Tür
+                <select id="mKategori">
+                    <option value="ders">Ders</option><option value="is">İş</option><option value="etut">Çalışma / Ödev</option><option value="spor">Spor</option>
+                    <option value="yemek">Yemek</option><option value="uyku">Uyku</option><option value="serbest">Serbest</option><option value="genel">Diğer</option>
+                </select>
             </label>
+            <label class="secenek"><span>Her hafta tekrarla</span><input id="mTekrar" type="checkbox" /></label>
+            <label class="alan">Not (isteğe bağlı)
+                <textarea id="mNot" rows="2" placeholder="ör. Sayfa 40-52 çözülecek"></textarea>
+            </label>
+            <div class="ek-dugmeler" id="mEkler">
+                <button type="button" id="mOdak" class="yazi-dugme">Odaklan</button>
+                <button type="button" id="mKopyala" class="yazi-dugme" title="Bu bilgilerle yeni bir kopya oluşturur">Kopyala</button>
+                <button type="button" id="mSil" class="yazi-dugme sil">Sil</button>
+            </div>
             <div class="dugmeler">
-                <button id="mSil" class="tehlike">Sil</button>
-                <button id="mKopyala" class="ikincil" title="Bu bilgilerle yeni bir kopya oluşturur">Kopyala</button>
-                <button id="mOdak" class="ikincil" title="25 dakikalık odak sayacı başlat">🎯 Odaklan</button>
-                <span class="bosluk"></span>
-                <button id="mIptal" class="ikincil">Vazgeç</button>
-                <button id="mKaydet" class="birincil">Kaydet</button>
+                <button type="button" id="mIptal" class="ikincil">Vazgeç</button>
+                <button type="button" id="mKaydet" class="birincil">Kaydet</button>
             </div>
         </div>
     </div>
 
-    <!-- Sihirbaz penceresi: birkaç soruyla komple program kurar -->
+    <!-- Hazır program: şablon ya da birkaç soru -->
     <div id="sihirbazKaplama" class="kaplama gizli">
-        <div class="pencere">
-            <h3>🪄 Program Sihirbazı</h3>
-            <p class="pencere-not">Birkaç soruya cevap ver, sana dengeli bir haftalık program kurayım. Sonra her şeyi elle değiştirebilirsin.</p>
+        <div class="pencere" role="dialog" aria-modal="true" aria-label="Hazır program kur">
+            <h2>Hazır program kur</h2>
+            <p class="panel-bos">Tek dokunuşla hazır bir hafta seç. Sonra istediğin gibi değiştirirsin.</p>
             <div class="sablonlar">
-                <span class="sablon-baslik">Ya da tek dokunuşla hazır plan seç:</span>
-                <div class="sablon-dugmeler">
-                    <button type="button" class="ikincil sablon" data-tur="okul">🏫 Okul haftası</button>
-                    <button type="button" class="ikincil sablon" data-tur="sinav">📝 Sınav haftası</button>
-                    <button type="button" class="ikincil sablon" data-tur="is">💼 İş haftası</button>
-                    <button type="button" class="ikincil sablon" data-tur="tatil">🏖️ Tatil haftası</button>
-                </div>
+                <button type="button" class="ikincil sablon" data-tur="okul">Okul haftası</button>
+                <button type="button" class="ikincil sablon" data-tur="sinav">Sınav haftası</button>
+                <button type="button" class="ikincil sablon" data-tur="is">İş haftası</button>
+                <button type="button" class="ikincil sablon" data-tur="tatil">Tatil haftası</button>
             </div>
+            <h3>Ya da sana göre kurayım</h3>
             <div class="satir">
-                <label class="alan">Kaçta uyanıyorsun?
-                    <input id="sUyan" type="time" value="07:00" />
-                </label>
-                <label class="alan">Kaçta yatıyorsun?
-                    <input id="sYat" type="time" value="23:00" />
-                </label>
+                <label class="alan">Kalkış<input id="sUyan" type="time" value="07:00" /></label>
+                <label class="alan">Yatış<input id="sYat" type="time" value="23:00" /></label>
             </div>
-            <label class="tekrar-kutu"><input id="sOkulVar" type="checkbox" checked />🏫💼 Hafta içi okula / işe gidiyorum</label>
+            <label class="secenek"><span>Hafta içi okula ya da işe gidiyorum</span><input id="sOkulVar" type="checkbox" checked /></label>
             <div class="satir" id="sOkulSaatleri">
-                <label class="alan">Başlangıç saati
-                    <input id="sOkulBas" type="time" value="08:30" />
-                </label>
-                <label class="alan">Bitiş saati
-                    <input id="sOkulBit" type="time" value="15:30" />
-                </label>
+                <label class="alan">Okul ya da iş başı<input id="sOkulBas" type="time" value="08:30" /></label>
+                <label class="alan">Çıkış<input id="sOkulBit" type="time" value="15:30" /></label>
             </div>
-            <label class="alan">Nelere ağırlık vereceksin? (virgülle ayır — ders, proje, hobi...)
+            <label class="alan">Nelere ağırlık vereceksin? Virgülle ayır.
                 <input id="sDersler" type="text" placeholder="ör. matematik, ingilizce, gitar" />
             </label>
-            <label class="alan">Okul/iş sonrası günde kaç saat çalışacaksın?
+            <label class="alan">Okuldan sonra günde kaç saat çalışacaksın?
                 <select id="sCalisma">
-                    <option value="1">1 saat</option>
-                    <option value="1.5">1,5 saat</option>
-                    <option value="2" selected>2 saat</option>
-                    <option value="3">3 saat</option>
+                    <option value="1">1 saat</option><option value="1.5">1,5 saat</option><option value="2" selected>2 saat</option><option value="3">3 saat</option>
                 </select>
             </label>
-            <label class="alan">Spor günlerin
-                <div class="gun-secim" id="sSporGunleri"></div>
-            </label>
+            <div class="alan" role="group" aria-label="Spor günlerin">Spor günlerin
+                <div class="secimler" id="sSporGunleri"></div>
+            </div>
             <div class="dugmeler">
-                <span class="bosluk"></span>
-                <button id="sIptal" class="ikincil">Vazgeç</button>
-                <button id="sOlustur" class="birincil">Programı Kur</button>
+                <button type="button" id="sIptal" class="ikincil">Vazgeç</button>
+                <button type="button" id="sOlustur" class="birincil">Programı kur</button>
             </div>
         </div>
     </div>
 
-    <!-- ☀️ Günlük karşılama: gün başında ne yapacağını sorar, plana döker -->
+    <!-- Günü planla: işleri yaz, boş saatlere yerleşsin -->
     <div id="checkinKaplama" class="kaplama gizli">
-        <div class="pencere">
-            <h3 id="checkinBaslik">☀️ Günaydın!</h3>
-            <div id="checkinDurum" class="brifing"></div>
-            <label class="alan">Bugün enerjin nasıl?
-                <div class="gun-secim">
-                    <button type="button" class="gun-cip enerji" data-enerji="yorgun">😴 Yorgun</button>
-                    <button type="button" class="gun-cip enerji secili" data-enerji="normal">🙂 Normal</button>
-                    <button type="button" class="gun-cip enerji" data-enerji="enerjik">🔥 Enerjik</button>
-                </div>
-            </label>
-            <label class="alan">Bugün neler yapman gerekiyor? (her satıra bir iş — istersen saat de yaz)
-                <textarea id="checkinGorevler" rows="5" placeholder="matematik 40 soru&#10;16-17 toplantı / konu tekrarı&#10;alışverişi hallet&#10;odayı topla"></textarea>
+        <div class="pencere" role="dialog" aria-modal="true" aria-labelledby="checkinBaslik">
+            <h2 id="checkinBaslik">Günaydın</h2>
+            <p id="checkinDurum" class="panel-bos"></p>
+            <label class="alan">Bugün ne yapman gerekiyor? Her satıra bir iş yaz.
+                <textarea id="checkinGorevler" rows="4" placeholder="matematik 40 soru&#10;16-17 konu tekrarı&#10;odayı topla"></textarea>
             </label>
             <div id="ckCipler" class="cip-onerileri"></div>
-            <div class="panel-bos">Saat yazarsan o saate koyarım; yazmazsan bugünün boş saatlerine ben yerleştiririm. Enerjine göre blok süresini ayarlarım (😴 45 dk · 🙂 60 dk · 🔥 90 dk).</div>
+            <div class="alan" role="group" aria-label="Enerjin nasıl?">Enerjin nasıl? Saatsiz işlerin süresi buna göre olur.
+                <div class="secimler">
+                    <button type="button" class="gun-cip enerji" data-enerji="yorgun">Yorgun<small>45 dk</small></button>
+                    <button type="button" class="gun-cip enerji secili" data-enerji="normal">Normal<small>60 dk</small></button>
+                    <button type="button" class="gun-cip enerji" data-enerji="enerjik">Enerjik<small>90 dk</small></button>
+                </div>
+            </div>
             <div class="dugmeler">
-                <span class="bosluk"></span>
-                <button id="checkinGec" class="ikincil">Bugün geç</button>
-                <button id="checkinPlanla" class="birincil">🪄 Günümü Planla</button>
+                <button type="button" id="checkinGec" class="ikincil">Bugün geç</button>
+                <button type="button" id="checkinPlanla" class="birincil">Günümü planla</button>
             </div>
         </div>
     </div>
 
-    <!-- ⚙️ Ayarlar penceresi -->
     <div id="ayarlarKaplama" class="kaplama gizli">
-        <div class="pencere">
-            <h3>⚙️ Ayarlar</h3>
+        <div class="pencere" role="dialog" aria-modal="true" aria-label="Ayarlar">
+            <h2>Ayarlar</h2>
             <div class="satir">
-                <label class="alan">🎯 Odak süresi (dk)
-                    <input id="aOdakDk" type="text" inputmode="numeric" />
+                <label class="alan">Odak süresi (dk)<input id="aOdakDk" type="text" inputmode="numeric" /></label>
+                <label class="alan">Mola süresi (dk)<input id="aMolaDk" type="text" inputmode="numeric" /></label>
+            </div>
+            <label class="alan">Yeni işin süresi
+                <select id="aVarsayilanSure">
+                    <option value="30">30 dakika</option><option value="45">45 dakika</option><option value="60">1 saat</option><option value="90">1,5 saat</option><option value="120">2 saat</option>
+                </select>
+            </label>
+            <label class="secenek"><span>Odak bitince ses çalsın</span><input id="aSes" type="checkbox" /></label>
+            <div class="satir">
+                <label class="alan">Görünüm
+                    <select id="aTemaKip"><option value="cihaz">Cihaza uy</option><option value="acik">Açık</option><option value="koyu">Koyu</option></select>
                 </label>
-                <label class="alan">☕ Mola süresi (dk)
-                    <input id="aMolaDk" type="text" inputmode="numeric" />
+                <label class="alan">Renk
+                    <select id="aRenk">
+                        <option value="">Mavi lavanta</option><option value="okyanus">Okyanus</option><option value="orman">Orman</option>
+                        <option value="gunbatimi">Gün batımı</option><option value="lavanta">Koyu lavanta</option><option value="gri">Gri</option>
+                    </select>
                 </label>
             </div>
-            <label class="alan">🧱 Boş saate dokununca eklenen blok süresi
-                <select id="aVarsayilanSure">
-                    <option value="30">30 dakika</option>
-                    <option value="45">45 dakika</option>
-                    <option value="60">1 saat</option>
-                    <option value="90">1,5 saat</option>
-                    <option value="120">2 saat</option>
-                </select>
-            </label>
-            <label class="alan">🌓 Tema
-                <select id="aTemaKip">
-                    <option value="cihaz">Cihaza uy</option>
-                    <option value="acik">Açık</option>
-                    <option value="koyu">Koyu</option>
-                </select>
-            </label>
-            <label class="alan">🎨 Vurgu rengi
-                <select id="aRenk">
-                    <option value="">Varsayılan (mavi)</option>
-                    <option value="okyanus">Okyanus</option>
-                    <option value="orman">Orman</option>
-                    <option value="gunbatimi">Gün batımı</option>
-                    <option value="lavanta">Lavanta</option>
-                    <option value="gri">Gri</option>
-                </select>
-            </label>
-            <label class="tekrar-kutu"><input id="aSes" type="checkbox" />🔊 Pomodoro bitiş sesi çalsın</label>
-            <button id="ornekAyarBtn" class="ikincil">Örnek programı yükle</button>
-            <button id="aVeriSil" class="tehlike">🗑️ Tüm verileri sıfırla</button>
+            <div class="ek-dugmeler"><button type="button" id="aVeriSil" class="yazi-dugme sil">Bütün verileri sil</button></div>
             <div class="dugmeler">
-                <span class="bosluk"></span>
-                <button id="aKapat" class="ikincil">Kapat</button>
-                <button id="aKaydet" class="birincil">Kaydet</button>
+                <button type="button" id="aKapat" class="ikincil">Vazgeç</button>
+                <button type="button" id="aKaydet" class="birincil">Kaydet</button>
             </div>
         </div>
     </div>
 
-    <!-- 🎯 Odak modu (Pomodoro) -->
+    <!-- Odak sayacı -->
     <div id="odakKaplama" class="kaplama gizli">
-        <div class="pencere odak-pencere">
-            <h3 id="odakBaslik">🎯 Odak Modu</h3>
-            <div id="odakFaz" class="odak-faz">Odaklanma</div>
-            <div id="odakSayac" class="odak-sayac">25:00</div>
-            <div id="odakTur" class="odak-tur"></div>
+        <div class="pencere odak-pencere" role="dialog" aria-modal="true" aria-labelledby="odakBaslik">
+            <h2 id="odakBaslik">Odak</h2>
+            <p id="odakFaz"></p>
+            <div id="odakSayac" role="timer">25:00</div>
+            <p id="odakTur" class="panel-bos"></p>
             <div class="dugmeler">
-                <button id="odakBitir" class="tehlike">Bitir</button>
-                <span class="bosluk"></span>
-                <button id="odakBaslat" class="birincil">▶ Başlat</button>
+                <button type="button" id="odakBitir" class="ikincil">Bitir</button>
+                <button type="button" id="odakBaslat" class="birincil">Başlat</button>
             </div>
         </div>
     </div>
 
     <!-- Önce çekirdek (mantık), sonra arayüz (görünüm) yüklenir -->
-    <script src="cekirdek.js?v=32"></script>
-    <script src="arayuz.js?v=32"></script>
+    <script src="cekirdek.js?v=33"></script>
+    <script src="arayuz.js?v=33"></script>
     <script>
         // Çevrimdışı çalışma (PWA): service worker'ı kaydet
         if ("serviceWorker" in navigator && location.protocol !== "file:") {
             navigator.serviceWorker.register("sw.js");
         }
     </script>
-<script src="guncelle.js?v=32"></script>
+<script src="guncelle.js?v=33"></script>
 <script>
-/* TESLIMAT: duzeltme KURULU ogrenciye iniyor mu?
-   Olculdu: `skipWaiting` + `clients.claim` var ama
-   `controllerchange` YOK -- yeni servis iscisi acik sayfayi
-   devraliyor, sayfanin BELLEGINDEKI kod eski kaliyor. Sessiz
-   surum kaymasi: ogrenci gunlerce eski hesapla calisir.
-
-   KENDILIGINDEN TAZELEMIYOR (`otomatik: false`) -- burada bu
-   sart: ogrenci deneme sonucunu yazarken habersiz `reload()`
-   girdigi her seyi siler. Serit cikar, basma karari onun. */
+/* Yeni sürüm hazır olunca şerit çıkar, sayfayı KENDİLİĞİNDEN yenilemez
+   (otomatik: false): öğrenci yazarken habersiz yenileme girdiğini siler. */
 try { new Guncelle({ dakika: 30, otomatik: false }); } catch (e) {}
 </script>
-<script src="kurulum.js?v=32"></script>
+<script src="kurulum.js?v=33"></script>
 <script>
-/* KURULUM DAVETI -- ortak modul: HESAP MAKINESI\ortak\kurulum.js
-   Anahtar UYGULAMAYA OZEL: ortak anahtar olsaydi bir uygulamada
-   "simdi degil" demek hepsini susturuoludu.
-   Kayit SURELIDIR (7 gun) -- "kur, sil, bir daha indiremedim"
-   hatasi kaydin sonsuz yasamasindan doguyordu. */
+/* Kurulum daveti (ortak modül). Anahtar uygulamaya özel: başka uygulamada
+   "şimdi değil" demek burayı susturmasın. */
 try { new Kurulum({ anahtar: 'planlayici-kurulum-ertelendi', kendiliginden: false, kapiMetni: 'Telefonuna ekle' }); } catch (e) {}
 </script>
 </body>

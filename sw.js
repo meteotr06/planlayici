@@ -19,7 +19,7 @@ const tazeAl = async (k, u) => {
 // Uygulamayı çevrimdışı da çalıştırır: dosyaları önbelleğe alır.
 // Yeni sürüm çıkarınca SURUM'u artır ki herkese taze dosyalar gitsin.
 
-const SURUM = "planlayici-v32";
+const SURUM = "planlayici-v33";
 /* ONBELLEK ADI ONEKI -- YALNIZ KENDI ONBELLEKLERIMIZI SILIYORUZ.
 
    `caches` (CacheStorage) KOKEN basinadir, kapsam basina DEGIL.
@@ -210,4 +210,14 @@ self.addEventListener("fetch", (olay) => {
             })),
         () => caches.match(istek).then((y) => y || (istek.mode === "navigate" ? caches.match("./index.html") : undefined))
     ));
+});
+
+/* HATIRLATMA: Android bildirimi buradan acilir (arayuz.js hatirlat).
+   Dokununca acik pencere one gelir, yoksa uygulama acilir. */
+self.addEventListener("notificationclick", (olay) => {
+    olay.notification.close();
+    olay.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((p) => {
+        const bizim = p.find((x) => x.url.startsWith(self.registration.scope));
+        return bizim ? bizim.focus() : self.clients.openWindow("./");
+    }));
 });

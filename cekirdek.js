@@ -1407,6 +1407,9 @@ function saatOku(parca) {
 // Gün adı yazıldıysa ya da gün yoksa null: çağıran kendi haftasını kullanır.
 // Ölçüldü (24.11.2026): Pazar günü "yarın 16 matematik" o haftanın
 // Pazartesisine, yani 6 gün ÖNCESİNE yazılıyordu.
+// Sayıdan sonra ölçü sözü geliyorsa o sayı saat değildir. Ölçüldü (29.12.2026):
+// "5 tane ekmek al" sabah 05:00'e, "pazar 20 dakika koş" 20:00'ye yazılıyordu.
+const SAYI_OLCUSU = /^(tane|adet|dakika(lık)?|dk|saat(lik)?|soru(luk)?|sayfa(lık)?|kez|kere|defa|tur|paket|kilo|kg|gram|litre|lira|tl|km|metre|kişi|bölüm|ünite|test|deneme|gün|hafta|konu)$/;
 function hizliAyristir(metin, varsayilanGun) {
     metin = metin.trim();
     if (!metin) return null;
@@ -1414,8 +1417,12 @@ function hizliAyristir(metin, varsayilanGun) {
     let gun = null, herHafta = false, basDak = null, bitDak = null, haftaOfset = null;
     const kalan = [];
 
-    for (const parca of parcalar) {
+    for (let i = 0; i < parcalar.length; i++) {
+        const parca = parcalar[i];
         const kucuk = parca.toLocaleLowerCase("tr").replace(/[,;]+$/, "");
+        const sonraki = (parcalar[i + 1] || "").toLocaleLowerCase("tr"), ikinci = (parcalar[i + 2] || "").toLocaleLowerCase("tr");
+        // "16 soru çözümü" bir iş adıdır, "16 soru çöz" sayıdır.
+        if (/^\d{1,2}$/.test(kucuk) && SAYI_OLCUSU.test(sonraki) && !ikinci.startsWith("çözüm")) { kalan.push(parca); continue; }
 
         if (kucuk === "her") { herHafta = true; continue; }
         if (kucuk === "hafta" && herHafta) { continue; }
