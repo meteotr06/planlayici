@@ -1077,9 +1077,11 @@ el("sOlustur").onclick = () => programKur("yenisi", () => sihirbazPlanUret({
     gunlukCalisma: Number(el("sCalisma").value),
     sporGunleri: [...document.querySelectorAll("#sSporGunleri .gun-cip.secili")].map(c => Number(c.dataset.gun))
 }));
+// Boş takvimde soru yok: hemen kurulur, beğenilmezse "Geri al" ile kalkar.
 function ornekSor() {
-    if (!confirm("Örnek bir lise programı kurulsun mu? Sonra istediğin gibi değiştirirsin.")) return;
-    programKur("örnek lise programı", ornekProgramYukle);
+    const bostu = !veri.tekrarlayan.length;
+    if (programKur("örnek lise programı", ornekProgramYukle) && bostu)
+        bildirimGoster("Örnek lise programı kuruldu. Bir işe dokunup değiştir.", "Geri al", () => { tekrarlayanTemizle(); ciz(); });
 }
 
 // ---------- Odak sayacı ----------
