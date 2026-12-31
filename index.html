@@ -22,7 +22,7 @@
     <link rel="apple-touch-icon" href="ikon-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="stylesheet" href="stil.css?v=34" />
+    <link rel="stylesheet" href="stil.css?v=35" />
 </head>
 <body>
     <!-- Çizgi simgeler; arayuz.js aynı simgeleri simge("ad") ile çağırır. -->
@@ -419,21 +419,21 @@
     </div>
 
     <!-- Önce çekirdek (mantık), sonra arayüz (görünüm) yüklenir -->
-    <script src="cekirdek.js?v=34"></script>
-    <script src="arayuz.js?v=34"></script>
+    <script src="cekirdek.js?v=35"></script>
+    <script src="arayuz.js?v=35"></script>
     <script>
         // Çevrimdışı çalışma (PWA): service worker'ı kaydet
         if ("serviceWorker" in navigator && location.protocol !== "file:") {
             navigator.serviceWorker.register("sw.js");
         }
     </script>
-<script src="guncelle.js?v=34"></script>
+<script src="guncelle.js?v=35"></script>
 <script>
 /* Yeni sürüm hazır olunca şerit çıkar, sayfayı KENDİLİĞİNDEN yenilemez
    (otomatik: false): öğrenci yazarken habersiz yenileme girdiğini siler. */
 try { new Guncelle({ dakika: 30, otomatik: false }); } catch (e) {}
 </script>
-<script src="kurulum.js?v=34"></script>
+<script src="kurulum.js?v=35"></script>
 <script>
 /* Kurulum daveti (ortak modül). Anahtar uygulamaya özel: başka uygulamada
    "şimdi değil" demek burayı susturmasın. */
